@@ -539,6 +539,8 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * Pending camera-start requests are cancelled. Camera-opening operations
      * already in progress are allowed to finish so their results can be
      * processed and any opened camera can be released.
+     *
+     * @throws RuntimeException if an error occurs while stopping or releasing the camera.
      */
     open fun stopCamera() {
         val currentCameraWrapper = cameraWrapper
