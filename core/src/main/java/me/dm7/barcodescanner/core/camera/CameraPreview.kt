@@ -45,11 +45,13 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     private var previewCallback: Camera.PreviewCallback? = null
     private var storedAspectTolerance = 0.1f
 
+    internal var onPreviewError: ((Throwable) -> Unit)? = null
+
+    private var autoFocusErrorReported = false
+    internal var onAutoFocusError: ((Throwable) -> Unit)? = null
+
     private val activeCameraWrapper: CameraWrapper
         get() = cameraWrapper ?: throw NullPointerException()
-
-    private val activeAutoFocusHandler: Handler
-        get() = autoFocusHandler ?: throw NullPointerException()
 
     private val doAutoFocus = Runnable {
         if (
@@ -64,7 +66,9 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
 
     // Mimic continuous auto-focusing
     private var autoFocusCB = Camera.AutoFocusCallback { _, _ ->
-        scheduleAutoFocus()
+        if (cameraWrapper != null && previewing && autoFocusState) {
+            scheduleAutoFocus()
+        }
     }
 
     /**
@@ -75,22 +79,20 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     open val displayOrientation: Int
         get() {
             val currentCameraWrapper = cameraWrapper
-                ?: return 0 // If we don't have a camera set there is no orientation so return dummy value
+                ?: return NO_ROTATION_DEGREES // If we don't have a camera set there is no orientation so return dummy value
 
 
             val info = Camera.CameraInfo()
 
-            if (currentCameraWrapper.cameraId == DEFAULT_CAMERA_ID) {
-                Camera.getCameraInfo(
-                    Camera.CameraInfo.CAMERA_FACING_BACK,
-                    info
-                )
+            val cameraId = if (currentCameraWrapper.cameraId == DEFAULT_CAMERA_ID) {
+                CameraUtils.getDefaultCameraId()
             } else {
-                Camera.getCameraInfo(
-                    currentCameraWrapper.cameraId,
-                    info
-                )
+                currentCameraWrapper.cameraId
             }
+
+            if (cameraId == DEFAULT_CAMERA_ID) return NO_ROTATION_DEGREES
+
+            Camera.getCameraInfo(cameraId, info)
 
             val service =
                 context.getSystemService(Context.WINDOW_SERVICE) ?: throw NullPointerException()
@@ -141,8 +143,13 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     /**
      * Replaces the camera and preview callback used by this surface.
      *
-     * Passing `null` detaches the corresponding value but does not start or stop the
-     * preview by itself.
+     * Passing a null camera wrapper detaches the camera, cancels pending
+     * autofocus attempts and unregisters the surface callback.
+     *
+     * This method does not stop the camera preview automatically.
+     *
+     * @param cameraWrapper Camera wrapper to attach, or `null` to detach it.
+     * @param previewCallback Callback for camera preview frames, or `null`.
      */
     open fun setCamera(
         cameraWrapper: CameraWrapper?,
@@ -150,6 +157,11 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     ) {
         this.cameraWrapper = cameraWrapper
         this.previewCallback = previewCallback
+
+        if (cameraWrapper == null) {
+            autoFocusHandler?.removeCallbacks(doAutoFocus)
+            holder.removeCallback(this)
+        }
     }
 
     /**
@@ -196,8 +208,11 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     /**
      * Configures and starts the camera preview.
      *
-     * Display orientation, preview size, one-shot frame callback and autofocus are
-     * configured automatically. Camera errors are caught and logged in debug builds.
+     * Display orientation, preview size, one-shot frame callback and autofocus
+     * are configured automatically.
+     *
+     * Exceptions encountered during preview initialization are logged and
+     * forwarded to the registered preview error callback.
      */
     open fun showCameraPreview() {
         if (cameraWrapper != null) {
@@ -221,52 +236,69 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
                     }
                 }
             } catch (exception: Exception) {
+                previewing = false
+                autoFocusHandler?.removeCallbacks(doAutoFocus)
+
                 QRBarcodeLogger.error(
                     tag = TAG,
                     message = exception.toString(),
                     throwable = exception
                 )
+
+                onPreviewError?.invoke(exception)
             }
         }
     }
 
     /**
-     * Attempts to focus the camera safely.
+     * Attempts to autofocus the active camera.
      *
-     * If the camera throws a runtime autofocus error, another attempt is scheduled
-     * instead of propagating the exception.
+     * If autofocus throws a runtime exception, another attempt is scheduled
+     * and the error is reported once per consecutive failure sequence.
+     *
+     * A successful autofocus request resets the error notification state.
      */
     open fun safeAutoFocus() {
         try {
             activeCameraWrapper.camera.autoFocus(autoFocusCB)
+            autoFocusErrorReported = false
         } catch (exception: RuntimeException) {
-            // Horrible hack to deal with autofocus errors on Sony devices
-            // See https://github.com/dm77/barcodescanner/issues/7 for example
-            scheduleAutoFocus() // wait 1 sec and then do check again
+            // Workaround for autofocus errors on certain Sony devices.
+            // See https://github.com/dm77/barcodescanner/issues/7
+            scheduleAutoFocus()
+
+            if (!autoFocusErrorReported) {
+                autoFocusErrorReported = true
+                onAutoFocusError?.invoke(exception)
+            }
         }
     }
 
     /**
      * Cancels autofocus and stops the camera preview.
      *
+     * Each camera operation is attempted independently so that a failure
+     * does not prevent subsequent cleanup operations.
+     *
      * The camera itself remains attached and can be restarted with
-     * [showCameraPreview]. Camera errors are caught and logged in debug builds.
+     * [showCameraPreview].
      */
     open fun stopCameraPreview() {
-        if (cameraWrapper != null) {
-            try {
-                previewing = false
-                holder.removeCallback(this)
-                activeCameraWrapper.camera.cancelAutoFocus()
-                activeCameraWrapper.camera.setOneShotPreviewCallback(null)
-                activeCameraWrapper.camera.stopPreview()
-            } catch (exception: Exception) {
-                QRBarcodeLogger.error(
-                    tag = TAG,
-                    message = exception.toString(),
-                    throwable = exception
-                )
-            }
+        previewing = false
+        autoFocusHandler?.removeCallbacks(doAutoFocus)
+
+        val camera = cameraWrapper?.camera ?: return
+
+        safelyStopCameraAction {
+            camera.cancelAutoFocus()
+        }
+
+        safelyStopCameraAction {
+            camera.setOneShotPreviewCallback(null)
+        }
+
+        safelyStopCameraAction {
+            camera.stopPreview()
         }
     }
 
@@ -436,8 +468,14 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     /**
      * Enables or disables periodic autofocus for the active preview.
      *
+     * Pending autofocus attempts are cancelled when autofocus is disabled.
+     * Runtime errors during autofocus cancellation are reported through the
+     * error callback without propagating the exception.
+     *
      * No action is performed when no camera is attached or the preview is not
      * running.
+     *
+     * @param isEnabled Whether autofocus should be enabled.
      */
     open fun setAutoFocus(isEnabled: Boolean) {
         if (cameraWrapper != null && previewing) {
@@ -462,12 +500,48 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
                     tag = TAG,
                     message = "Cancelling autofocus"
                 )
-                activeCameraWrapper.camera.cancelAutoFocus()
+
+                autoFocusHandler?.removeCallbacks(doAutoFocus)
+
+                try {
+                    activeCameraWrapper.camera.cancelAutoFocus()
+                    autoFocusErrorReported = false
+                } catch (exception: RuntimeException) {
+                    if (!autoFocusErrorReported) {
+                        autoFocusErrorReported = true
+                        onAutoFocusError?.invoke(exception)
+                    }
+                }
             }
         }
     }
 
+    /**
+     * Schedules an autofocus attempt after the configured delay.
+     *
+     * Any pending attempt is cancelled before scheduling a new one.
+     * No attempt is scheduled if the camera is unavailable, the preview is
+     * not running, or autofocus is disabled.
+     */
     private fun scheduleAutoFocus() {
-        activeAutoFocusHandler.postDelayed(doAutoFocus, DELAY)
+        val handler = autoFocusHandler ?: return
+
+        handler.removeCallbacks(doAutoFocus)
+
+        if (cameraWrapper != null && previewing && autoFocusState) {
+            handler.postDelayed(doAutoFocus, DELAY)
+        }
+    }
+
+    private inline fun safelyStopCameraAction(action: () -> Unit) {
+        try {
+            action()
+        } catch (exception: RuntimeException) {
+            QRBarcodeLogger.error(
+                tag = TAG,
+                message = exception.toString(),
+                throwable = exception
+            )
+        }
     }
 }

@@ -3,6 +3,7 @@ package me.dm7.barcodescanner.core.camera
 import android.hardware.Camera
 
 private const val DEFAULT_CAMERA_ID = -1
+private const val NO_CAMERAS = 0
 
 /**
  * Utility functions for selecting, opening, and inspecting legacy Android cameras.
@@ -12,35 +13,32 @@ object CameraUtils {
     /**
      * Attempts to open the preferred camera.
      *
-     * A back-facing camera is preferred. If none is available, another camera
-     * is selected. If no camera is found, the system default camera is attempted.
+     * A back-facing camera is preferred. If none exists, another available
+     * camera is selected.
      *
-     * @return The opened camera, or `null` if it is unavailable, already in use,
-     * missing, or cannot be accessed.
+     * @return The opened camera, or `null` if no camera is available or the
+     * selected camera cannot be opened.
      */
-    fun getCameraInstance(): Camera? = getCameraInstance(cameraId = getDefaultCameraId())
+    fun getCameraInstance(): Camera? =
+        try {
+            getCameraInstance(cameraId = getDefaultCameraId())
+        } catch (_: RuntimeException) {
+            null
+        }
 
     /**
      * Attempts to open the camera identified by [cameraId].
      *
-     * Passing `-1` uses the system default camera. Runtime exceptions raised
-     * while opening the camera are caught, and `null` is returned.
+     * Passing `-1` uses the system default camera. Camera opening is delegated
+     * to [getCameraInstanceResult], and `null` is returned if the operation fails
+     * with a runtime exception.
      *
      * @param cameraId Identifier of the camera to open, or `-1` for the system default.
      *
      * @return The opened camera, or `null` if it cannot be opened.
      */
     fun getCameraInstance(cameraId: Int): Camera? =
-        try {
-            if (cameraId == DEFAULT_CAMERA_ID) {
-                Camera.open() // Attempt to get a Camera instance
-            } else {
-                Camera.open(cameraId) // Attempt to get a Camera instance
-            }
-        } catch (_: RuntimeException) {
-            // Camera is not available, in use, or does not exist.
-            null
-        }
+        getCameraInstanceResult(cameraId = cameraId).getOrNull()
 
     /**
      * Returns the preferred camera identifier.
@@ -65,16 +63,14 @@ object CameraUtils {
     }
 
     /**
-     * Checks whether [camera] supports a flash mode other than off.
+     * Checks whether [camera] supports torch mode.
      *
-     * The camera must have a non-null current flash mode and support at least
-     * one flash mode other than [Camera.Parameters.FLASH_MODE_OFF].
+     * The camera must have a non-null current flash mode and explicitly
+     * support [Camera.Parameters.FLASH_MODE_TORCH].
      *
      * @param camera Camera instance to inspect, or `null`.
      *
-     * @return `true` if the camera supports a flash mode other than off,
-     * or `false` if the camera is `null`, has no current flash mode, or has
-     * no supported flash modes other than off.
+     * @return `true` if torch mode is supported, or `false` otherwise.
      */
     fun isFlashSupported(camera: Camera?): Boolean {
         // Credits: Top answer at http://stackoverflow.com/a/19599365/868173
@@ -85,8 +81,70 @@ object CameraUtils {
 
         val supportedFlashModes = parameters.supportedFlashModes ?: return false
 
-        return supportedFlashModes.any { flashMode ->
-            flashMode != Camera.Parameters.FLASH_MODE_OFF
+        return Camera.Parameters.FLASH_MODE_TORCH in supportedFlashModes
+    }
+
+    /**
+     * Attempts to open the camera identified by [cameraId].
+     *
+     * Camera availability is checked before attempting to open it.
+     *
+     * Returns a failed result containing [CameraUnavailableException] if no
+     * cameras are available, the requested identifier is invalid, or the
+     * default camera cannot be found.
+     *
+     * Other runtime errors encountered while opening the camera are preserved.
+     *
+     * @param cameraId Identifier of the camera to open, or `-1` for the system default.
+     *
+     * @return A [Result] containing the opened camera or the failure cause.
+     */
+    internal fun getCameraInstanceResult(cameraId: Int): Result<Camera> {
+        val numberOfCameras = try {
+            Camera.getNumberOfCameras()
+        } catch (exception: RuntimeException) {
+            return Result.failure(
+                exception = CameraUnavailableException(
+                    message = "Unable to enumerate available cameras.",
+                    cause = exception
+                )
+            )
+        }
+
+        if (numberOfCameras == NO_CAMERAS) {
+            return Result.failure(
+                exception = CameraUnavailableException(
+                    message = "No cameras are available."
+                )
+            )
+        }
+
+        if (cameraId != DEFAULT_CAMERA_ID && cameraId !in 0 until numberOfCameras) {
+            return Result.failure(
+                exception = CameraUnavailableException(
+                    message = "Camera with ID $cameraId is unavailable."
+                )
+            )
+        }
+
+        return try {
+            val camera = if (cameraId == DEFAULT_CAMERA_ID) {
+                Camera.open()
+            } else {
+                Camera.open(cameraId)
+            }
+
+            if (camera == null) {
+                Result.failure(
+                    exception = CameraUnavailableException(
+                        message = "The default camera is unavailable."
+                    )
+                )
+            } else {
+                Result.success(value = camera)
+            }
+        } catch (exception: RuntimeException) {
+            Result.failure(exception = exception)
         }
     }
 }

@@ -5,6 +5,8 @@ import android.content.res.TypedArray
 import android.graphics.Color
 import android.graphics.Rect
 import android.hardware.Camera
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -15,6 +17,9 @@ import me.dm7.barcodescanner.core.camera.CameraHandlerThread
 import me.dm7.barcodescanner.core.camera.CameraPreview
 import me.dm7.barcodescanner.core.camera.CameraUtils
 import me.dm7.barcodescanner.core.camera.CameraWrapper
+import me.dm7.barcodescanner.core.error.ScannerError
+import me.dm7.barcodescanner.core.error.ScannerErrorListener
+import me.dm7.barcodescanner.core.error.ScannerErrorType
 import me.dm7.barcodescanner.core.util.hasCameraPermission
 import me.dm7.barcodescanner.core.viewfinder.ViewFinder
 import me.dm7.barcodescanner.core.viewfinder.ViewFinderView
@@ -22,6 +27,7 @@ import me.dm7.barcodescanner.core.viewfinder.ViewFinderView
 private const val NINETY_DEGREES_ROTATION = 90
 private const val ROTATION_COUNT_90_DEGREES = 1
 private const val ROTATION_COUNT_270_DEGREES = 3
+private const val INVALID_CAMERA_ID = -1
 
 /**
  * Base camera scanner view shared by the concrete barcode scanner implementations.
@@ -41,6 +47,8 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
     private var viewFinderView: ViewFinder? = null
     private var framingRectInPreview: Rect? = null
     private var cameraHandlerThread: CameraHandlerThread? = null
+    private var openingCameraHandlerThread: CameraHandlerThread? = null
+    private var pendingCameraStart: (() -> Unit)? = null
     private var flashState: Boolean? = null
     private var autoFocusState = true
     private var scaleToFillState = true
@@ -64,8 +72,8 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
     private var storedViewFinderOffset = 0
     private var storedAspectTolerance = 0.1f
 
-    private val activeCameraWrapper: CameraWrapper
-        get() = cameraWrapper ?: throw NullPointerException()
+    private var scannerErrorListener: ScannerErrorListener? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val activePreview: CameraPreview
         get() = preview ?: throw NullPointerException()
@@ -179,6 +187,8 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * This method is part of the scanner's camera infrastructure and should not
      * normally be called directly by applications.
      *
+     * @param cameraWrapper Camera wrapper used to initialize the preview.
+     *
      * @throws IllegalArgumentException if [createViewFinderView] returns an object
      * that is not also an Android [View].
      */
@@ -190,6 +200,35 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
             cameraWrapper = cameraWrapper,
             previewCallback = this
         )
+
+        newPreview.onPreviewError = { exception ->
+            if (preview === newPreview) {
+                try {
+                    stopCamera()
+                } catch (cleanupException: RuntimeException) {
+                    exception.addSuppressed(exception = cleanupException)
+                }
+
+                dispatchScannerError(
+                    error = ScannerError(
+                        type = ScannerErrorType.CAMERA_PREVIEW_FAILED,
+                        cause = exception
+                    )
+                )
+            }
+        }
+
+        newPreview.onAutoFocusError = { exception ->
+            if (preview === newPreview) {
+                dispatchScannerError(
+                    error = ScannerError(
+                        type = ScannerErrorType.CAMERA_AUTOFOCUS_FAILED,
+                        cause = exception
+                    )
+                )
+            }
+        }
+
         preview = newPreview
 
         newPreview.setAspectTolerance(aspectTolerance = storedAspectTolerance)
@@ -321,10 +360,19 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * Opens the camera identified by [cameraId] on a background thread.
      *
      * The consuming application is responsible for requesting and granting the
-     * camera permission before calling this method. If the permission is not granted,
-     * an [IllegalStateException] is thrown.
+     * camera permission before calling this method.
      *
-     * If the camera cannot be opened, no preview is created.
+     * If the permission is not granted, an [IllegalStateException] is thrown.
+     *
+     * If a camera session is already starting or active, the request is ignored.
+     * Call [stopCamera] before opening a different camera.
+     *
+     * If the requested camera is unavailable, a CAMERA_UNAVAILABLE error is
+     * dispatched. Other camera-opening failures are reported as CAMERA_OPEN_FAILED.
+     *
+     * If a previous camera-opening operation is still completing after its
+     * session was stopped, the new request is deferred until that operation
+     * has finished.
      *
      * @param cameraId Identifier of the camera to open.
      *
@@ -335,10 +383,19 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
             "Camera permission is required to start the scanner."
         }
 
-        val currentCameraHandlerThread = cameraHandlerThread
-            ?: CameraHandlerThread(scannerView = this).also { cameraHandlerThread ->
-                this.cameraHandlerThread = cameraHandlerThread
+        if (cameraHandlerThread != null) return
+
+        if (openingCameraHandlerThread != null) {
+            pendingCameraStart = {
+                startCamera(cameraId = cameraId)
             }
+            return
+        }
+
+        val currentCameraHandlerThread = CameraHandlerThread(scannerView = this)
+
+        cameraHandlerThread = currentCameraHandlerThread
+        openingCameraHandlerThread = currentCameraHandlerThread
 
         currentCameraHandlerThread.startCamera(cameraId = cameraId)
     }
@@ -347,13 +404,48 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * Receives an asynchronously opened camera and initializes its preview.
      *
      * Stored flash and autofocus settings are applied when the camera is available.
-     * This method is camera infrastructure and should not normally be called directly.
+     * A camera error callback is registered to monitor runtime camera failures.
+     *
+     * If initialization fails with a runtime exception, camera cleanup is attempted
+     * and a [ScannerErrorType.SCANNER_SETUP_FAILED] error is dispatched to the registered listener.
+     *
+     * This method is part of the scanner's camera infrastructure and should not
+     * normally be called directly by applications.
+     *
+     * @param cameraWrapper Camera wrapper to initialize, or `null` if unavailable.
      */
     open fun setupCameraPreview(cameraWrapper: CameraWrapper?) {
         this.cameraWrapper = cameraWrapper
 
-        if (this.cameraWrapper != null) {
-            setupLayout(cameraWrapper = activeCameraWrapper)
+        if (cameraWrapper == null) return
+
+        try {
+            cameraWrapper.camera.setErrorCallback { errorCode, camera ->
+                mainHandler.post {
+                    if (this.cameraWrapper?.camera !== camera) {
+                        return@post
+                    }
+
+                    val exception = IllegalStateException(
+                        "Camera runtime error: $errorCode"
+                    )
+
+                    try {
+                        stopCamera()
+                    } catch (cleanupException: RuntimeException) {
+                        exception.addSuppressed(exception = cleanupException)
+                    }
+
+                    dispatchScannerError(
+                        error = ScannerError(
+                            type = ScannerErrorType.CAMERA_RUNTIME_FAILED,
+                            cause = exception
+                        )
+                    )
+                }
+            }
+
+            setupLayout(cameraWrapper = cameraWrapper)
             activeViewFinderView.setupViewFinder()
 
             val currentFlashState = flashState
@@ -361,42 +453,123 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
                 setFlash(isEnabled = currentFlashState)
             }
 
-            setAutoFocus(autoFocusState)
+            setAutoFocus(isEnabled = autoFocusState)
+        } catch (exception: RuntimeException) {
+            try {
+                stopCamera()
+            } catch (cleanupException: RuntimeException) {
+                exception.addSuppressed(exception = cleanupException)
+            }
+
+            dispatchScannerError(
+                error = ScannerError(
+                    type = ScannerErrorType.SCANNER_SETUP_FAILED,
+                    cause = exception
+                )
+            )
         }
     }
 
     /**
-     * Opens the preferred camera on a background thread.
+     * Opens the preferred available camera on a background thread.
      *
-     * A back-facing camera is preferred. If none exists, another available camera is
-     * used. The camera permission must already be granted.
+     * A back-facing camera is preferred. If none exists, another available camera
+     * is selected.
+     *
+     * If no camera is available or camera enumeration fails, a [ScannerErrorType.CAMERA_UNAVAILABLE]
+     * error is dispatched to the registered listener.
+     *
+     * The camera permission must already be granted.
+     *
+     * If a camera session is already starting or active, the request is ignored.
+     *
+     * The scanner is notified when the opening result has been processed,
+     * allowing deferred camera-start requests to proceed.
+     *
+     * @throws IllegalStateException if the camera permission has not been granted.
      */
     open fun startCamera() {
-        startCamera(cameraId = CameraUtils.getDefaultCameraId())
+        check(value = context.hasCameraPermission()) {
+            "Camera permission is required to start the scanner."
+        }
+
+        if (cameraHandlerThread != null) return
+
+        if (openingCameraHandlerThread != null) {
+            pendingCameraStart = {
+                startCamera()
+            }
+            return
+        }
+
+        val cameraId = try {
+            CameraUtils.getDefaultCameraId()
+        } catch (exception: RuntimeException) {
+            dispatchScannerError(
+                error = ScannerError(
+                    type = ScannerErrorType.CAMERA_UNAVAILABLE,
+                    cause = exception
+                )
+            )
+            return
+        }
+
+        if (cameraId == INVALID_CAMERA_ID) {
+            dispatchScannerError(
+                error = ScannerError(
+                    type = ScannerErrorType.CAMERA_UNAVAILABLE
+                )
+            )
+            return
+        }
+
+        startCamera(cameraId = cameraId)
     }
 
     /**
-     * Stops the preview, releases the active camera and terminates the camera thread.
+     * Stops the camera preview, releases the active camera and requests
+     * termination of the camera handler thread.
+     *
+     * The camera error callback is unregistered before releasing the camera.
+     * Resource cleanup is attempted even if a previous operation throws an
+     * exception.
      *
      * Call this method when the hosting activity or fragment is paused.
+     *
+     * Pending camera-start requests are cancelled. Camera-opening operations
+     * already in progress are allowed to finish so their results can be
+     * processed and any opened camera can be released.
      */
     open fun stopCamera() {
         val currentCameraWrapper = cameraWrapper
-
-        if (currentCameraWrapper != null) {
-            activePreview.stopCameraPreview()
-            activePreview.setCamera(
-                cameraWrapper = null,
-                previewCallback = null
-            )
-            currentCameraWrapper.camera.release()
-            cameraWrapper = null
-        }
-
+        val currentPreview = preview
         val currentCameraHandlerThread = cameraHandlerThread
-        if (currentCameraHandlerThread != null) {
-            currentCameraHandlerThread.quit()
-            cameraHandlerThread = null
+
+        cameraWrapper = null
+        preview = null
+        cameraHandlerThread = null
+        framingRectInPreview = null
+        pendingCameraStart = null
+
+        try {
+            currentPreview?.stopCameraPreview()
+        } finally {
+            try {
+                currentPreview?.setCamera(
+                    cameraWrapper = null,
+                    previewCallback = null
+                )
+            } finally {
+                try {
+                    currentCameraWrapper?.camera?.setErrorCallback(null)
+                } finally {
+                    try {
+                        currentCameraWrapper?.camera?.release()
+                    } finally {
+                        currentCameraHandlerThread?.quitSafely()
+                    }
+                }
+            }
         }
     }
 
@@ -625,5 +798,73 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
         }
 
         return previewData
+    }
+
+    /**
+     * Sets the listener used to receive scanner errors.
+     *
+     * Error callbacks are delivered on the Android main thread.
+     * Passing `null` removes the current listener.
+     *
+     * @param listener Listener to receive scanner errors, or `null` to remove it.
+     */
+    open fun setScannerErrorListener(listener: ScannerErrorListener?) {
+        scannerErrorListener = listener
+    }
+
+    /**
+     * Dispatches a scanner error to the registered listener on the main thread.
+     *
+     * If called from the main thread, the error is delivered immediately.
+     * Otherwise, the callback is posted to the main thread.
+     *
+     * If no listener is registered, the error is not delivered.
+     *
+     * @param error Error to dispatch.
+     */
+    internal fun dispatchScannerError(error: ScannerError) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            scannerErrorListener?.onError(error)
+        } else {
+            mainHandler.post {
+                scannerErrorListener?.onError(error)
+            }
+        }
+    }
+
+    /**
+     * Checks whether [thread] is the currently active camera handler thread.
+     *
+     * The comparison uses reference identity to ensure that asynchronous camera
+     * results belong to the current scanner session.
+     *
+     * @param thread Camera handler thread to check.
+     *
+     * @return `true` if [thread] is the current handler thread, `false` otherwise.
+     */
+    internal fun isCameraHandlerThreadActive(
+        thread: CameraHandlerThread
+    ): Boolean = cameraHandlerThread === thread
+
+    /**
+     * Marks a camera-opening operation as completed.
+     *
+     * If the completed operation belongs to the pending opening thread,
+     * any deferred camera-start request is executed after the previous
+     * camera result has been processed.
+     *
+     * @param thread Camera handler thread that completed the opening operation.
+     */
+    internal fun onCameraOpenFinished(thread: CameraHandlerThread) {
+        if (openingCameraHandlerThread !== thread) return
+
+        openingCameraHandlerThread = null
+
+        val pendingStart = pendingCameraStart
+        pendingCameraStart = null
+
+        if (cameraHandlerThread == null) {
+            pendingStart?.invoke()
+        }
     }
 }

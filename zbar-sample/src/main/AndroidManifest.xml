@@ -16,7 +16,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:theme="@style/AppTheme">
 
             <intent-filter>
@@ -28,7 +27,6 @@
         <activity
             android:name=".fullscanner.FullScannerActivity"
             android:label="@string/scanner_activity"
-            android:screenOrientation="portrait"
             android:theme="@style/AppOverlayTheme"
             android:uiOptions="splitActionBarWhenNarrow">
 
@@ -40,7 +38,6 @@
         <activity
             android:name=".fullscanner.FullScannerFragmentActivity"
             android:label="@string/scanner_fragment_activity"
-            android:screenOrientation="portrait"
             android:theme="@style/AppOverlayTheme"
             android:uiOptions="splitActionBarWhenNarrow">
 
@@ -52,13 +49,11 @@
         <activity
             android:name=".simplescanner.SimpleScannerActivity"
             android:label="@string/simple_scanner_activity"
-            android:screenOrientation="portrait"
             android:theme="@style/AppOverlayTheme" />
 
         <activity
             android:name=".simplescanner.SimpleScannerFragmentActivity"
             android:label="@string/simple_scanner_fragment_activity"
-            android:screenOrientation="portrait"
             android:theme="@style/AppOverlayTheme" />
     </application>
 </manifest>
