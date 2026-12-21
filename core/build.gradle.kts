@@ -1,9 +1,12 @@
+import org.gradle.api.publish.maven.MavenPublication
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
+    id("maven-publish")
 }
 
+group = "me.dm7.barcodescanner"
 version = "4.0.0"
 
 android {
@@ -24,6 +27,12 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    publishing {
+        singleVariant(variantName = "release") {
+            withSourcesJar()
+        }
+    }
 }
 
 kotlin {
@@ -31,6 +40,20 @@ kotlin {
 
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
+    }
+}
+
+publishing {
+    publications {
+        register<MavenPublication>(name = "release") {
+            groupId = project.group.toString()
+            artifactId = "core"
+            version = project.version.toString()
+
+            afterEvaluate {
+                from(components["release"])
+            }
+        }
     }
 }
 
