@@ -38,7 +38,7 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">3.0.0
+        <div class="library-version" id="library-version">4.0.0
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
@@ -94,7 +94,7 @@
   <div class="cover ">
     <h1 class="cover"><span>stop</span><wbr><span>Camera</span><wbr><span><span>Preview</span></span></h1>
   </div>
-  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="stop-camera-preview.html"><span class="token function">stopCameraPreview</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><p class="paragraph">Cancels autofocus and stops the camera preview.</p><p class="paragraph">The camera itself remains attached and can be restarted with <a href="show-camera-preview.html">showCameraPreview</a>. Camera errors are caught and logged in debug builds.</p></div></div>
+  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="stop-camera-preview.html"><span class="token function">stopCameraPreview</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><p class="paragraph">Cancels autofocus and stops the camera preview.</p><p class="paragraph">Each camera operation is attempted independently so that a failure does not prevent subsequent cleanup operations.</p><p class="paragraph">The camera itself remains attached and can be restarted with <a href="show-camera-preview.html">showCameraPreview</a>.</p></div></div>
 </div>
     <div class="footer">
         <div class="footer--container">
