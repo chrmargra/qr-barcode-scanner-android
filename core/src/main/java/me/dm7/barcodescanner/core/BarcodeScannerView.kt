@@ -364,7 +364,7 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      *
      * If the permission is not granted, an [IllegalStateException] is thrown.
      *
-     * If a camera session is already starting or active, the request is ignored.
+     * If a camera session is already active or starting, the request is ignored.
      * Call [stopCamera] before opening a different camera.
      *
      * If the requested camera is unavailable, a CAMERA_UNAVAILABLE error is
@@ -374,7 +374,7 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * session was stopped, the new request is deferred until that operation
      * has finished.
      *
-     * @param cameraId Identifier of the camera to open.
+     * @param cameraId Identifier of the camera to open, or `-1` for the system default.
      *
      * @throws IllegalStateException if the camera permission has not been granted.
      */
@@ -481,10 +481,11 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      *
      * The camera permission must already be granted.
      *
-     * If a camera session is already starting or active, the request is ignored.
+     * If a camera session is already active or starting, the request is ignored.
      *
-     * The scanner is notified when the opening result has been processed,
-     * allowing deferred camera-start requests to proceed.
+     * If a previous camera-opening operation is still completing after its
+     * session was stopped, the new request is deferred until that operation
+     * has finished.
      *
      * @throws IllegalStateException if the camera permission has not been granted.
      */

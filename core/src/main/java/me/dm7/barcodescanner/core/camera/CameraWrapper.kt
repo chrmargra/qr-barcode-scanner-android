@@ -19,6 +19,8 @@ class CameraWrapper private constructor(
         /**
          * Creates a camera wrapper when [camera] is available.
          *
+         * @param camera Camera instance to wrap, or `null`.
+         * @param cameraId Identifier associated with the camera.
          * @return A new wrapper, or `null` when [camera] is `null`.
          */
         fun getWrapper(
