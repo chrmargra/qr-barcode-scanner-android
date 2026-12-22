@@ -32,6 +32,41 @@ android {
 mavenPublishing {
     publishToMavenCentral(automaticRelease = false)
     signAllPublications()
+
+    pom {
+        name.set("QR Barcode Scanner - ${project.name}")
+        description.set(
+            "Android QR code and barcode scanning library. " +
+                    "Maintained fork of dm77/barcodescanner."
+        )
+        url.set("https://github.com/chrmargra/qr-barcode-scanner-android")
+
+        licenses {
+            license {
+                name.set("Apache License, Version 2.0")
+                url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+        }
+
+        developers {
+            developer {
+                id.set("chrmargra")
+                name.set("chrmargra")
+                url.set("https://github.com/chrmargra")
+            }
+        }
+
+        scm {
+            url.set("https://github.com/chrmargra/qr-barcode-scanner-android")
+            connection.set(
+                "scm:git:https://github.com/chrmargra/qr-barcode-scanner-android.git"
+            )
+            developerConnection.set(
+                "scm:git:ssh://git@github.com/chrmargra/qr-barcode-scanner-android.git"
+            )
+        }
+    }
 }
 
 signing {
