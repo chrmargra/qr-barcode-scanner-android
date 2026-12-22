@@ -1,12 +1,12 @@
-import org.gradle.api.publish.maven.MavenPublication
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
-    id("maven-publish")
+    alias(libs.plugins.vanniktech.maven.publish)
+    id("signing")
 }
 
-group = "me.dm7.barcodescanner"
+group = "io.github.chrmargra.qrbarcodescanner"
 version = "4.0.0"
 
 android {
@@ -23,12 +23,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+}
 
-    publishing {
-        singleVariant(variantName = "release") {
-            withSourcesJar()
-        }
-    }
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = false)
+    signAllPublications()
+}
+
+signing {
+    useGpgCmd()
 }
 
 kotlin {
@@ -36,20 +39,6 @@ kotlin {
 
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
-    }
-}
-
-publishing {
-    publications {
-        register<MavenPublication>(name = "release") {
-            groupId = project.group.toString()
-            artifactId = "zbar"
-            version = project.version.toString()
-
-            afterEvaluate {
-                from(components["release"])
-            }
-        }
     }
 }
 
