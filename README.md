@@ -11,19 +11,21 @@ All original credits, copyright notices, and license terms are preserved. This f
 - [Maintenance status](#maintenance-status)
 - [Original project status](#original-project-status)
 - [Introduction](#introduction)
-- [Version 3.0.0](#version-300)
+- [Version 4.0.0](#version-400)
 - [Changelog](./CHANGELOG.md)
-- [Version catalogs when using local modules](#version-catalogs-when-using-local-modules)
+- [Version catalogs with Maven Central](#version-catalogs-with-maven-central)
 - [ZXing Screenshots](#zxing-screenshots)
 - [ZBar Screenshots](#zbar-screenshots)
 - [ZXing](#zxing)
   - [Installation](#installation)
   - [Simple Usage](#simple-usage)
+  - [Error Handling](#error-handling)
   - [QR Code Generation](#qr-code-generation)
   - [Advanced Usage](#advanced-usage)
 - [ZBar](#zbar)
   - [Installation](#installation-1)
   - [Simple Usage](#simple-usage-1)
+  - [Error Handling](#error-handling-1)
   - [Advanced Usage](#advanced-usage-1)
 - [Rebuilding ZBar Libraries](#rebuilding-zbar-libraries)
 - [Credits](#credits)
@@ -50,61 +52,44 @@ This project is no longer maintained. When I first started this project in late 
 Introduction
 ============
 
-An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation.
+An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation. Version 4.0.0 is available through Maven Central; applications can depend on either scanner engine without importing the library modules into their projects. The published artifacts retain the original `me.dm7.barcodescanner` source packages. The scanner uses the legacy Android Camera API and requires Android API 26 or higher.
 
 For detailed API reference documentation for the `:core`, `:zxing`, and `:zbar` modules, see the [API Documentation](https://chrmargra.github.io/qr-barcode-scanner-android/).
 
-Version 3.0.0
+Version 4.0.0
 =============
 
-Version 3.0.0 completes the migration of the library from Java to Kotlin, reorganizes the core package structure, updates the Android build environment, introduces QR code bitmap generation, and expands the public API documentation across the `:core`, `:zxing`, and `:zbar` modules.
+Version 4.0.0 is published to **Maven Central** as separate `core`, `zxing`, and `zbar` artifacts. Each scanner engine brings in `core` transitively, so consumers only need to add the engine they want. The release includes updated scanner error reporting, improved camera lifecycle handling, and refreshed documentation.
 
-This major release contains breaking package and Java interoperability changes. See [CHANGELOG.md](./CHANGELOG.md) for the complete release notes, breaking changes, and migration details.
+**Breaking change — camera permission ownership:** the library no longer declares or requests `android.permission.CAMERA`. Consuming applications must declare the permission in their own `AndroidManifest.xml` and request it at runtime before calling `startCamera()`. Starting without permission throws `IllegalStateException`. Camera initialization and runtime failures are reported through `ScannerErrorListener` (see the ZXing and ZBar error-handling sections below).
 
-Version catalogs when using local modules
-=========================================
+See [CHANGELOG.md](./CHANGELOG.md) for the full release history and migration notes.
 
-When `:core`, `:zxing`, or `:zbar` are included using `projectDir`, they become subprojects of the consuming application.
+Version catalogs with Maven Central
+===================================
 
-As a result, references such as `libs.androidx.core.ktx` inside the library modules are resolved from the consuming application's root `gradle/libs.versions.toml`. The version catalog from this repository is only used when building this repository directly.
-
-The consuming application must therefore provide the aliases required by the included modules:
-
-| Included module | Required aliases |
-| --- | --- |
-| `:core` | `android-library`, `androidx-core-ktx` |
-| `:zxing` | All `:core` aliases plus `zxing-core` |
-| `:zbar` | All `:core` aliases |
-
-Merge the required entries into the application's existing `gradle/libs.versions.toml`:
+You can use a direct Maven dependency in `build.gradle.kts` (shown in each installation section), or add aliases to your application's existing `gradle/libs.versions.toml`:
 
 ```toml
 [versions]
-agp = "9.3.1"
-coreKtx = "1.19.0"
-zxing = "3.5.4"
+qrBarcodeScanner = "4.0.0"
 
 [libraries]
-androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
-zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
-
-[plugins]
-android-library = { id = "com.android.library", version.ref = "agp" }
+qrbarcodescanner-zxing = { module = "io.github.chrmargra.qrbarcodescanner:zxing", version.ref = "qrBarcodeScanner" }
+qrbarcodescanner-zbar = { module = "io.github.chrmargra.qrbarcodescanner:zbar", version.ref = "qrBarcodeScanner" }
 ```
 
-If any of these aliases already exist in the application catalog, keep the existing entry instead of declaring it again. The consuming application controls the versions used by all included subprojects.
+Then use the alias for your preferred engine in the application's `build.gradle.kts`:
 
-The alias names on the left must match because Gradle converts hyphens into nested accessors:
+```kotlin
+dependencies {
+    implementation(libs.qrbarcodescanner.zxing)
+    // Or, for ZBar instead:
+    // implementation(libs.qrbarcodescanner.zbar)
+}
+```
 
-| TOML alias | Generated accessor |
-| --- | --- |
-| `androidx-core-ktx` | `libs.androidx.core.ktx` |
-| `zxing-core` | `libs.zxing.core` |
-| `android-library` | `libs.plugins.android.library` |
-
-Use `module = "group:artifact"` when declaring a dependency in compact form. Do not put `group:artifact` inside `group`, because `group` requires a separate `name` property.
-
-Declaring an alias in the version catalog does not add that dependency directly to the application module. It only makes the dependency available to the included library build scripts.
+Both engines include the shared `core` artifact transitively. **Do not add `:core`, `:zxing`, or `:zbar` as local subprojects**, and do not copy this repository's internal Gradle aliases into the consuming application. Maven Central resolves the published artifacts and their dependencies.
 
 For more information, see the [Gradle version catalog documentation](https://docs.gradle.org/current/userguide/version_catalogs.html).
 
@@ -131,106 +116,175 @@ ZXing
 Installation
 ------------
 
-This fork is maintained as a local Android library project.  
-The original JCenter/Bintray dependency flow is no longer used.  
-
-To use the ZXing scanner implementation, include the required local modules in your app project.  
-
-In your `settings.gradle.kts`:  
+Ensure the consuming application's `settings.gradle.kts` includes Maven Central in its dependency repositories (merge this into your existing repository configuration):
 
 ```kotlin
-include(":core")
-project(":core").projectDir = file("../qr-barcode-scanner-android/core")
-include(":zxing")
-project(":zxing").projectDir = file("../qr-barcode-scanner-android/zxing")
-```
-
-> The paths used in `projectDir` must point to the location where you downloaded or cloned this library project.  
-> For example, `../qr-barcode-scanner-android/core` assumes that your app project and `qr-barcode-scanner-android` are sibling folders.  
-> If your folder structure is different, update the path accordingly.  
-
-Then add the ZXing module dependency in the module where you want to use the scanner:  
-
-```kotlin
-dependencies {
-    implementation(project(":zxing"))
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
 }
 ```
 
-The `:zxing` module depends on `:core`, so you normally do not need to add `:core` directly as a dependency.  
+Add the **ZXing** artifact to the app module's `build.gradle.kts`:
 
-Because these modules are included as subprojects, make sure the consuming application's version catalog provides the aliases required by `:core` and `:zxing`. See [Version catalogs when using local modules](#version-catalogs-when-using-local-modules).
+```kotlin
+dependencies {
+    implementation("io.github.chrmargra.qrbarcodescanner:zxing:4.0.0")
+}
+```
 
-The `:core` module declares the `CAMERA` permission and marks the back-facing camera feature as optional with `android:required="false"`. These declarations are merged into the consuming application's manifest. Apps must still request the camera permission at runtime before starting the scanner.
+Alternatively, use `implementation(libs.qrbarcodescanner.zxing)` with the version catalog shown above. The shared `core` dependency and ZXing decoder dependency are resolved automatically; no local modules or manual AAR imports are required.
 
-If the consuming application cannot function without a camera, declare any available camera as required in the application's manifest:
+**Camera permission:** the library does not declare or request `CAMERA`. Add this to your application's `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+```
+
+Request the camera permission at runtime **before** calling `startCamera()`. Without it, `startCamera()` throws `IllegalStateException` instead of sending a `ScannerError` callback. If scanning is optional, you may also mark camera hardware as optional in your manifest:
 
 ```xml
 <uses-feature
-        android:name="android.hardware.camera.any"
-        android:required="true" />
+    android:name="android.hardware.camera.any"
+    android:required="false" />
 ```
+
+If the entire app requires camera hardware, configure the feature requirement accordingly.
 
 Simple Usage
 ------------
 
-1.) Request the camera permission at runtime before starting the scanner.
+1.) Declare `CAMERA` in the app manifest and request the permission at runtime before starting the scanner. This example uses AndroidX's Activity Result API; ensure that your app already includes the appropriate AndroidX Activity and Core dependencies.
 
-The `CAMERA` permission is already contributed by the `:core` module and merged into the application's manifest. The example below assumes that the permission has already been granted.
-
-See [MainActivity.kt](./zxing-sample/src/main/java/me/dm7/barcodescanner/zxing/sample/MainActivity.kt) for a complete runtime permission example.
-
-2.) A very basic activity would look like this:
+2.) A basic Activity that requests permission, handles decoded results, and releases the camera when paused:
 
 ```kotlin
-import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.google.zxing.Result
+import me.dm7.barcodescanner.core.error.ScannerErrorType
 import me.dm7.barcodescanner.zxing.ResultHandler
 import me.dm7.barcodescanner.zxing.ZXingScannerView
 
-private const val TAG = "SimpleScannerActivity"
+private const val TAG = "SimpleZXingScannerActivity"
 
-class SimpleScannerActivity : Activity(), ResultHandler {
+class SimpleScannerActivity : ComponentActivity(), ResultHandler {
 
-    private var scannerView: ZXingScannerView? = null
+    private lateinit var scannerView: ZXingScannerView
+    private var resumed = false
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        val newScannerView = ZXingScannerView(this) // Programmatically initialize the scanner view
-        scannerView = newScannerView
-        setContentView(newScannerView) // Set the scanner view as the content view
+    private val requestCameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && resumed) {
+                startScanner()
+            } else if (!granted) {
+                Log.w(TAG, "Camera permission was denied")
+                // Explain that the camera permission is required for scanning.
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        scannerView = ZXingScannerView(this).apply {
+            setScannerErrorListener { error ->
+                when (error.type) {
+                    ScannerErrorType.CAMERA_AUTOFOCUS_FAILED ->
+                        Log.w(TAG, "Autofocus failed", error.cause)
+
+                    ScannerErrorType.CAMERA_UNAVAILABLE,
+                    ScannerErrorType.CAMERA_OPEN_FAILED,
+                    ScannerErrorType.CAMERA_PREVIEW_FAILED,
+                    ScannerErrorType.SCANNER_SETUP_FAILED,
+                    ScannerErrorType.CAMERA_RUNTIME_FAILED -> {
+                        Log.e(TAG, "Camera/scanner error: ${error.type}", error.cause)
+                        // Display an error message or offer a retry.
+                    }
+                }
+            }
+        }
+        setContentView(scannerView)
     }
 
     override fun onResume() {
         super.onResume()
-        scannerView?.setResultHandler(this) // Register ourselves as a handler for scan results.
-        scannerView?.startCamera() // Start camera on resume
+        resumed = true
+        if (hasCameraPermission()) {
+            startScanner()
+        } else {
+            requestCameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startScanner() {
+        scannerView.setResultHandler(this)
+        try {
+            scannerView.startCamera()
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "Camera permission is required", exception)
+        }
     }
 
     override fun onPause() {
+        resumed = false
+        try {
+            scannerView.stopCamera()
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Failed to stop camera", exception)
+        }
         super.onPause()
-        scannerView?.stopCamera() // Stop camera on pause
     }
 
     override fun handleResult(rawResult: Result) {
-        // Do something with the result here
-        Log.v(TAG, rawResult.text) // Prints scan results
-        Log.v(TAG, rawResult.barcodeFormat.toString()) // Prints the scan format (qrcode, pdf417 etc.)
+        Log.d(TAG, "Result: ${rawResult.text}")
+        Log.d(TAG, "Format: ${rawResult.barcodeFormat}")
 
-        // If you would like to resume scanning, call this method below:
-        scannerView?.resumeCameraPreview(this)
+        // Scan another code if needed:
+        // scannerView.resumeCameraPreview(this)
     }
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
 }
 ```
 
-Please take a look at the [zxing-sample](./zxing-sample) project for a full working example.  
+A successful scan stops the preview and clears the result handler. Call `resumeCameraPreview(this)` in `handleResult()` only when you want to scan again. Call `stopCamera()` when the Activity or Fragment pauses.
+
+See [MainActivity.kt](./zxing-sample/src/main/java/me/dm7/barcodescanner/zxing/sample/MainActivity.kt) for a sample project, and the full [zxing-sample](./zxing-sample) app for additional usage.
+
+Error Handling
+--------------
+
+`ZXingScannerView` inherits `setScannerErrorListener(listener)` from `BarcodeScannerView`. Register it **before starting the camera**. Its callbacks are delivered on the **Android main thread**. `ScannerError` provides `type: ScannerErrorType` and an optional `cause: Throwable?`. Pass `null` to `setScannerErrorListener(null)` to remove the listener.
+
+| `ScannerErrorType` | Meaning | Suggested response |
+| --- | --- | --- |
+| `CAMERA_UNAVAILABLE` | No camera is available or the requested camera ID is invalid. | Inform the user or select another camera. |
+| `CAMERA_OPEN_FAILED` | Opening the requested camera failed. | Show an error and offer a retry. |
+| `CAMERA_PREVIEW_FAILED` | Camera preview setup or startup failed. | Stop scanning and offer to restart. |
+| `CAMERA_AUTOFOCUS_FAILED` | Starting or cancelling autofocus failed. | Usually nonfatal; show a warning if necessary. |
+| `SCANNER_SETUP_FAILED` | Scanner infrastructure initialization failed. | Show an error and avoid continuing the failed session. |
+| `CAMERA_RUNTIME_FAILED` | The camera reported a failure while in use. | Inform the user and offer to restart scanning. |
+
+**Important distinctions:**
+
+- A missing camera permission throws `IllegalStateException` **synchronously** from `startCamera()`; it is **not** delivered to `ScannerErrorListener`.
+- Barcode decoding failures or an unreadable frame are **not necessarily** scanner infrastructure errors; no barcode may simply mean scanning continues.
+- The listener is intended for camera/scanner errors, not for successful scan results. Results are delivered through `ResultHandler.handleResult()`.
+- Error callbacks may fire after a camera operation is attempted asynchronously. Avoid assuming that `startCamera()` opens the camera immediately.
 
 QR Code Generation
 ------------------
 
-The `:zxing` module can generate QR code bitmaps without requiring an Android `Context`.
+The ZXing artifact can generate QR code bitmaps without requiring an Android `Context`.
 
 ```kotlin
 import me.dm7.barcodescanner.zxing.encoder.QRCodeEncoder
@@ -261,7 +315,7 @@ val bitmap = QRCodeEncoder.encodeQRCode(
 )
 ```
 
-The method returns a non-null `Bitmap`. It throws an exception if the input is invalid or ZXing cannot encode the supplied value, allowing the application to decide how to handle the failure:
+The method returns a non-null `Bitmap`. `value` must be nonempty and contain **at most 100 UTF-16 code units** (`String.length`), and `resolution` must be greater than zero. The requested size is a minimum: ZXing may produce a larger square bitmap when required. Invalid input throws `IllegalArgumentException`; encoding problems may throw `WriterException`:
 
 ```kotlin
 import com.google.zxing.WriterException
@@ -272,13 +326,13 @@ try {
 
     imageView.setImageBitmap(bitmap)
 } catch (exception: IllegalArgumentException) {
-    // The value is empty or the resolution is not greater than zero.
+    // The value is empty, exceeds 100 UTF-16 code units, or resolution is invalid.
 } catch (exception: WriterException) {
     // ZXing could not encode the supplied value.
 }
 ```
 
-Because the bitmap uses `Bitmap.Config.RGB_565`, alpha transparency is not preserved.
+Because the bitmap uses `Bitmap.Config.RGB_565`, alpha transparency is not preserved and color precision can be reduced.
 
 Please take a look at [QRCodeGeneratorActivity.kt](./zxing-sample/src/main/java/me/dm7/barcodescanner/zxing/sample/qrcodegenerator/QRCodeGeneratorActivity.kt) for a complete working example of QR code generation.
 
@@ -303,11 +357,11 @@ fun setFormats(formats: List<BarcodeFormat>?)
 fun startCamera(cameraId: Int)
 ```
 
-Specify front-facing or rear-facing cameras by using the `fun startCamera(cameraId: Int)` method.
+Specify front-facing or rear-facing cameras by using `startCamera(cameraId)` with a device-specific camera identifier. `startCamera()` prefers a back-facing camera. Both require camera permission.
 
+`setFormats(null)` restores `ZXingScannerView.ALL_FORMATS`. Passing an empty list **does not disable decoding** in ZXing: its reader falls back to default formats. The default list is mutable; avoid modifying the shared list unless you deliberately want to change it.
 
-For HUAWEI mobile phone like P9, P10, when scanning using the default settings, it won't work due to the
-"preview size",  please adjust the parameter as below:
+On some older HUAWEI devices (for example, P9 and P10), the default preview-size selection may cause scanning issues. If needed, try increasing the aspect-ratio tolerance:
 
 ```kotlin
 // This parameter helps improve camera preview behavior on some HUAWEI devices.
@@ -342,104 +396,162 @@ ZBar
 Installation
 ------------
 
-This fork is maintained as a local Android library project.  
-The original JCenter/Bintray dependency flow is no longer used.  
+Make sure Maven Central is available in your application's `settings.gradle.kts`, as shown in the ZXing installation section above.
 
-To use the ZBar scanner implementation, include the required local modules in your app project.  
-
-In your `settings.gradle.kts`:  
-
-```kotlin
-include(":core")
-project(":core").projectDir = file("../qr-barcode-scanner-android/core")
-include(":zbar")
-project(":zbar").projectDir = file("../qr-barcode-scanner-android/zbar")
-```
-
-> The paths used in `projectDir` must point to the location where you downloaded or cloned this library project.  
-> For example, `../qr-barcode-scanner-android/core` assumes that your app project and `qr-barcode-scanner-android` are sibling folders.  
-> If your folder structure is different, update the path accordingly.  
-
-Then add the ZBar module dependency in the module where you want to use the scanner:  
+Add the **ZBar** artifact to your app module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation(project(":zbar"))
+    implementation("io.github.chrmargra.qrbarcodescanner:zbar:4.0.0")
 }
 ```
 
-The `:zbar` module depends on `:core`, so you normally do not need to add `:core` directly as a dependency.  
+Alternatively, use `implementation(libs.qrbarcodescanner.zbar)` with the version catalog shown above. The shared `core` artifact is resolved automatically. **Do not import `:zbar` or `:core` as local project modules.**
 
-Because these modules are included as subprojects, make sure the consuming application's version catalog provides the aliases required by `:core`. The `:zbar` module does not require the `zxing-core` alias. See [Version catalogs when using local modules](#version-catalogs-when-using-local-modules).
+As with ZXing, the application **must declare and request its own camera permission**:
 
-The `:core` module declares the `CAMERA` permission and marks the back-facing camera feature as optional with `android:required="false"`. These declarations are merged into the consuming application's manifest. Apps must still request the camera permission at runtime before starting the scanner.
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+```
 
-If the consuming application cannot function without a camera, declare any available camera as required in the application's manifest:
+Request permission at runtime before invoking `startCamera()`. Without it, the call throws `IllegalStateException`; this permission failure is not sent to `ScannerErrorListener`. If camera hardware is optional in your app, you may use the following manifest declaration:
 
 ```xml
 <uses-feature
-        android:name="android.hardware.camera.any"
-        android:required="true" />
+    android:name="android.hardware.camera.any"
+    android:required="false" />
 ```
+
+**Native compatibility:** ZBar bundles legacy native `.so` files. Availability depends on device ABI, and **16 KB memory page compatibility has not been verified**. Native library loading failures, such as `UnsatisfiedLinkError`, may occur before camera initialization and are not reported through the regular scanner error listener. Test ZBar on your supported devices.
 
 Simple Usage
 ------------
 
-1.) Request the camera permission at runtime before starting the scanner.
+1.) Declare `CAMERA` in your own manifest and request runtime camera permission before scanning. The sample below uses AndroidX's Activity Result API.
 
-The `CAMERA` permission is already contributed by the `:core` module and merged into the application's manifest. The example below assumes that the permission has already been granted.
-
-See [MainActivity.kt](./zbar-sample/src/main/java/me/dm7/barcodescanner/zbar/sample/MainActivity.kt) for a complete runtime permission example.
-
-2.) A very basic activity would look like this:
+2.) A basic ZBar Activity with permission handling, barcode results, and camera/scanner errors:
 
 ```kotlin
-import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import me.dm7.barcodescanner.core.error.ScannerErrorType
 import me.dm7.barcodescanner.zbar.Result
 import me.dm7.barcodescanner.zbar.ResultHandler
 import me.dm7.barcodescanner.zbar.ZBarScannerView
 
-private const val TAG = "SimpleScannerActivity"
+private const val TAG = "SimpleZBarScannerActivity"
 
-class SimpleScannerActivity : Activity(), ResultHandler {
+class SimpleScannerActivity : ComponentActivity(), ResultHandler {
 
-    private var scannerView: ZBarScannerView? = null
+    private lateinit var scannerView: ZBarScannerView
+    private var resumed = false
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    private val requestCameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && resumed) {
+                startScanner()
+            } else if (!granted) {
+                Log.w(TAG, "Camera permission was denied")
+                // Explain that the camera permission is required for scanning.
+            }
+        }
 
-        val newScannerView = ZBarScannerView(this) // Programmatically initialize the scanner view
-        scannerView = newScannerView
-        setContentView(newScannerView) // Set the scanner view as the content view
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        scannerView = ZBarScannerView(this).apply {
+            setScannerErrorListener { error ->
+                when (error.type) {
+                    ScannerErrorType.CAMERA_AUTOFOCUS_FAILED ->
+                        Log.w(TAG, "Autofocus failed", error.cause)
+
+                    ScannerErrorType.CAMERA_UNAVAILABLE,
+                    ScannerErrorType.CAMERA_OPEN_FAILED,
+                    ScannerErrorType.CAMERA_PREVIEW_FAILED,
+                    ScannerErrorType.SCANNER_SETUP_FAILED,
+                    ScannerErrorType.CAMERA_RUNTIME_FAILED -> {
+                        Log.e(TAG, "Camera/scanner error: ${error.type}", error.cause)
+                        // Display an error message or offer a retry.
+                    }
+                }
+            }
+        }
+        setContentView(scannerView)
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        if (hasCameraPermission()) {
+            startScanner()
+        } else {
+            requestCameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
 
-        scannerView?.setResultHandler(this) // Register ourselves as a handler for scan results.
-        scannerView?.startCamera() // Start camera on resume
+    private fun startScanner() {
+        scannerView.setResultHandler(this)
+        try {
+            scannerView.startCamera()
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "Camera permission is required", exception)
+        }
     }
 
     override fun onPause() {
+        resumed = false
+        try {
+            scannerView.stopCamera()
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Failed to stop camera", exception)
+        }
         super.onPause()
-
-        scannerView?.stopCamera() // Stop camera on pause
     }
 
     override fun handleResult(rawResult: Result) {
-        // Do something with the result here
-        Log.v(TAG, rawResult.contents.orEmpty()) // Prints scan results
-        Log.v(TAG, rawResult.barcodeFormat?.name.orEmpty()) // Prints the scan format
+        // ZBar results may contain null contents or a null/unknown format.
+        val contents = rawResult.contents
+        if (contents.isNullOrEmpty()) {
+            Log.w(TAG, "No usable decoded data")
+            scannerView.resumeCameraPreview(this)
+            return
+        }
 
-        // If you would like to resume scanning, call this method below:
-        scannerView?.resumeCameraPreview(this)
+        Log.d(TAG, "Result: $contents")
+        Log.d(TAG, "Format: ${rawResult.barcodeFormat?.name ?: "unknown"}")
+
+        // Scan another code if needed:
+        // scannerView.resumeCameraPreview(this)
     }
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
 }
 ```
 
-Please take a look at the [zbar-sample](./zbar-sample) project for a full working example.  
+A result stops the preview. Only call `resumeCameraPreview(this)` when you want to continue scanning. In contrast with ZXing, ZBar's `Result.contents` and `Result.barcodeFormat` are nullable; `BarcodeFormat.NONE` means an unrecognized format ID, while `BarcodeFormat.PARTIAL` represents an intermediate decoding state rather than a complete barcode format.
+
+See [MainActivity.kt](./zbar-sample/src/main/java/me/dm7/barcodescanner/zbar/sample/MainActivity.kt) and the [zbar-sample](./zbar-sample) project for complete examples.
+
+Error Handling
+--------------
+
+ZBar uses the **same `ScannerErrorListener` and six `ScannerErrorType` values** as ZXing (see the [ZXing error handling table](#error-handling)). Register the listener before starting the camera; callbacks arrive on the main thread. The example above handles autofocus failures separately from camera opening, preview, setup, and runtime failures.
+
+```kotlin
+scannerView.setScannerErrorListener { error ->
+    Log.e("ZBarScanner", "Scanner error: ${error.type}", error.cause)
+    // Handle error.type; error.cause may be null.
+}
+```
+
+The `CAMERA` permission check is **synchronous** and throws `IllegalStateException` if missing; this does not trigger an error callback. **Native ZBar loading errors** (such as `UnsatisfiedLinkError`) are also outside the normal scanner error listener. Errors during decoding a camera frame may be logged internally without being dispatched to the listener.
 
 Advanced Usage
 --------------
@@ -463,7 +575,9 @@ fun setFormats(formats: List<BarcodeFormat>?)
 fun startCamera(cameraId: Int)
 ```
 
-Specify front-facing or rear-facing cameras by using the `fun startCamera(cameraId: Int)` method.
+Specify front-facing or rear-facing cameras using `startCamera(cameraId)` with a device-specific camera identifier; obtain camera permission first. `startCamera()` prefers a back-facing camera.
+
+`setFormats(null)` restores `BarcodeFormat.ALL_FORMATS`; `setFormats(emptyList())` **disables all ZBar barcode formats**. The default list includes `PARTIAL`, which denotes an intermediate detection state rather than a complete decoded barcode.
 
 Supported Formats:
 
@@ -489,11 +603,11 @@ BarcodeFormat.CODE128
 Rebuilding ZBar Libraries
 =========================
 
-> These legacy instructions are preserved from the original project and have not been verified with current Android SDK and NDK tooling.
+> These historical instructions are preserved from the original project and have **not** been verified with current Android SDK and NDK tooling. They are **not needed** when installing the published ZBar artifact through Maven Central; native library compatibility depends on device ABI and supported page size.
 
 ```bash
 mkdir some_work_dir
-cd work_dir
+cd some_work_dir
 wget http://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.14.tar.gz
 tar zxvf libiconv-1.14.tar.gz
 ```
