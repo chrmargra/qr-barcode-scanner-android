@@ -74,7 +74,7 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     /**
      * Camera preview orientation in degrees for the current display rotation.
      *
-     * @return One of `0`, `90`, `180` or `270`, or `0` when no camera is attached.
+     * The value is one of `0`, `90`, `180` or `270`, or `0` when no camera is attached.
      */
     open val displayOrientation: Int
         get() {
@@ -122,10 +122,13 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     }
 
     /**
-     * Initializes the surface holder, camera and preview callback.
+     * Configures the surface holder and attaches the supplied camera and preview callback.
      *
      * This method is called during construction. Overrides must not depend on
      * subclass properties having already been initialized.
+     *
+     * @param cameraWrapper Camera wrapper to attach, or `null` if unavailable.
+     * @param previewCallback Callback for camera preview frames, or `null`.
      */
     open fun init(
         cameraWrapper: CameraWrapper?,
@@ -146,7 +149,8 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
      * Passing a null camera wrapper detaches the camera, cancels pending
      * autofocus attempts and unregisters the surface callback.
      *
-     * This method does not stop the camera preview automatically.
+     * This method does not automatically stop the camera preview or release
+     * the camera resources.
      *
      * @param cameraWrapper Camera wrapper to attach, or `null` to detach it.
      * @param previewCallback Callback for camera preview frames, or `null`.
@@ -165,20 +169,28 @@ open class CameraPreview : SurfaceView, SurfaceHolder.Callback {
     }
 
     /**
-     * Selects whether the preview should fill its parent while preserving its aspect
-     * ratio.
+     * Controls whether the preview is scaled to fill its parent while preserving
+     * its aspect ratio.
      *
-     * Filling the parent may crop part of the preview.
+     * Filling the parent may crop part of the preview. The change takes effect
+     * the next time the preview layout is configured.
+     *
+     * @param scaleToFill Whether the preview should fill its parent.
      */
     open fun setShouldScaleToFill(scaleToFill: Boolean) {
         scaleToFillState = scaleToFill
     }
 
     /**
-     * Sets the maximum aspect-ratio difference accepted when selecting a supported
-     * camera preview size.
+     * Sets the maximum absolute aspect-ratio difference accepted when selecting
+     * a supported camera preview size.
      *
      * If no size matches, the size with the closest height is selected.
+     * The default tolerance is 0.1.
+     *
+     * The new tolerance is used the next time preview parameters are configured.
+     *
+     * @param aspectTolerance Maximum allowed absolute aspect-ratio difference.
      */
     open fun setAspectTolerance(aspectTolerance: Float) {
         storedAspectTolerance = aspectTolerance

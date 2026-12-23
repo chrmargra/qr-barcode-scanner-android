@@ -30,12 +30,12 @@ object CameraUtils {
      * Attempts to open the camera identified by [cameraId].
      *
      * Passing `-1` uses the system default camera. Camera opening is delegated
-     * to [getCameraInstanceResult], and `null` is returned if the operation fails
-     * with a runtime exception.
+     * to [getCameraInstanceResult].
      *
      * @param cameraId Identifier of the camera to open, or `-1` for the system default.
      *
-     * @return The opened camera, or `null` if it cannot be opened.
+     * @return The opened camera, or `null` if no camera is available, the identifier
+     * is invalid, or the camera cannot be opened.
      */
     fun getCameraInstance(cameraId: Int): Camera? =
         getCameraInstanceResult(cameraId = cameraId).getOrNull()
@@ -87,13 +87,15 @@ object CameraUtils {
     /**
      * Attempts to open the camera identified by [cameraId].
      *
-     * Camera availability is checked before attempting to open it.
+     * Camera enumeration and identifier validity are checked before attempting
+     * to open the camera.
      *
-     * Returns a failed result containing [CameraUnavailableException] if no
-     * cameras are available, the requested identifier is invalid, or the
-     * default camera cannot be found.
+     * Returns a failed result containing [CameraUnavailableException] if camera
+     * enumeration fails, no cameras are available, the requested identifier is
+     * invalid, or the camera opening operation returns `null`.
      *
-     * Other runtime errors encountered while opening the camera are preserved.
+     * Other runtime exceptions encountered while opening the camera are preserved
+     * as the failure cause.
      *
      * @param cameraId Identifier of the camera to open, or `-1` for the system default.
      *

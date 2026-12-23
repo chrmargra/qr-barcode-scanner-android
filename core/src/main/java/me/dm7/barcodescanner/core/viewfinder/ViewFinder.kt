@@ -36,6 +36,9 @@ interface ViewFinder {
      * Sets the framing border opacity.
      *
      * The expected range is `0.0f` to `1.0f`.
+     *
+     * @param alpha Border opacity, from fully transparent (`0.0f`)
+     * to fully opaque (`1.0f`).
      */
     fun setBorderAlpha(alpha: Float)
 
@@ -65,27 +68,21 @@ interface ViewFinder {
      *
      * Coordinates are expressed as absolute pixels relative to the viewfinder.
      *
-     * @return The framing rectangle, or `null` before the view has been laid out.
+     * @return The framing rectangle, or `null` if it is not yet available.
      */
     fun getFramingRect(): Rect?
 
     /**
-     * Width of a [android.view.View] that implements this interface.
+     * Returns the width of the underlying Android view.
      *
-     * Note: this is already implemented in [android.view.View], so you don't need to override this
-     * method and provide your own implementation.
-     *
-     * @return width of a view.
+     * @return The view width in pixels.
      */
     fun getWidth(): Int
 
     /**
-     * Height of a [android.view.View] that implements this interface.
+     * Returns the height of the underlying Android view.
      *
-     * Note: this is already implemented in [android.view.View], so you don't need to override this
-     * method and provide your own implementation.
-     *
-     * @return height of a view.
+     * @return The view height in pixels.
      */
     fun getHeight(): Int
 }

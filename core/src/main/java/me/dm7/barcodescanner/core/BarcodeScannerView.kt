@@ -33,9 +33,8 @@ private const val INVALID_CAMERA_ID = -1
  * Base camera scanner view shared by the concrete barcode scanner implementations.
  *
  * This class manages the legacy Android camera lifecycle, preview orientation,
- * viewfinder appearance, flash, autofocus and preview-frame rotation. Applications
- * should normally use a concrete scanner implementation rather than instantiate
- * this class directly.
+ * viewfinder appearance, flash, autofocus and preview-frame rotation. Applications should use a
+ * concrete scanner implementation rather than this abstract base class directly.
  *
  * The camera permission must be granted at runtime before calling [startCamera].
  * Call [stopCamera] when the hosting activity or fragment is paused.
@@ -85,6 +84,8 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * Number of 90-degree rotations required to align camera data with the display.
      *
      * This property is only available after the camera preview has been created.
+     *
+     * @throws NullPointerException if the camera preview has not been initialized.
      */
     open val rotationCount: Int
         get() {
@@ -260,6 +261,9 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      *
      * Override this method to provide a custom viewfinder. The returned object must
      * implement [ViewFinder] and must also be an Android [View].
+     *
+     * This method is called during construction of the scanner view. Overrides
+     * must not depend on subclass properties that have not yet been initialized.
      *
      * @param context Context used to create the viewfinder.
      * @return The viewfinder displayed above the camera preview.
@@ -599,6 +603,10 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
      * Maps the viewfinder's framing rectangle into camera-preview coordinates.
      *
      * The calculated rectangle is cached for subsequent preview frames.
+     * The cached rectangle is cleared when [stopCamera] is called.
+     *
+     * @param previewWidth Width of the camera preview in pixels.
+     * @param previewHeight Height of the camera preview in pixels.
      *
      * @return The framing rectangle in preview pixels, or `null` if the viewfinder
      * has not been laid out or has no valid dimensions.
@@ -750,10 +758,17 @@ abstract class BarcodeScannerView : FrameLayout, Camera.PreviewCallback {
     }
 
     /**
-     * Rotates raw camera preview data to match the current display orientation.
+     * Rotates the luminance portion of camera preview data according to the
+     * current display orientation.
      *
-     * This method is used by scanner implementations before decoding portrait camera
-     * frames.
+     * When [rotationCount] is `1` or `3`, the luminance bytes are rotated.
+     * The remaining bytes are not preserved during rotation.
+     *
+     * This method is intended for luminance-based barcode decoding rather than
+     * full-color image processing.
+     *
+     * @param data Raw camera preview data, or `null` if unavailable.
+     * @param camera Camera providing the preview dimensions.
      *
      * @return The rotated preview data when [rotationCount] is `1` or `3`, the
      * original data for any other rotation count, or `null` when the supplied data

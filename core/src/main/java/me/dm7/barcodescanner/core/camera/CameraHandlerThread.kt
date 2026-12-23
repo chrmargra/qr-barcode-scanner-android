@@ -18,8 +18,11 @@ private const val HANDLER_THREAD_NAME = "CameraHandlerThread"
  * The thread starts during construction. Camera-open results are delivered
  * to the associated [BarcodeScannerView] on the main thread.
  *
- * If the handler thread is no longer active when a result is delivered,
- * the result is discarded and any opened camera is released.
+ * If this thread is no longer the active camera handler for the scanner
+ * when a result is delivered, the result is discarded and any opened camera
+ * is released.
+ *
+ * @param scannerView Scanner view that receives camera-open results.
  */
 open class CameraHandlerThread(
     private val scannerView: BarcodeScannerView
@@ -40,8 +43,9 @@ open class CameraHandlerThread(
      *
      * Camera cleanup is attempted before reporting an opening failure.
      *
-     * If the handler thread is no longer active when the result is delivered,
-     * the result is discarded and any opened camera is released.
+     * If this thread is no longer the active camera handler for the scanner
+     * when the result is delivered, the result is discarded and any opened
+     * camera is released.
      *
      * If camera wrapper creation fails, the opened camera is released,
      * scanner cleanup is attempted and a SCANNER_SETUP_FAILED error is dispatched.
@@ -49,7 +53,8 @@ open class CameraHandlerThread(
      * The scanner is notified when the opening result has been processed,
      * allowing deferred camera-start requests to proceed.
      *
-     * @param cameraId Identifier of the camera to open, or `-1` for the system default.
+     * @param cameraId Identifier of the camera to open, or `-1` to use the
+     * default back-facing camera selected by Android.
      */
     open fun startCamera(cameraId: Int) {
         val localHandler = Handler(looper)
