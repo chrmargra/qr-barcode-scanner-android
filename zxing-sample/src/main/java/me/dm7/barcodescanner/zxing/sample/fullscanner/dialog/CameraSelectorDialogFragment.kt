@@ -50,9 +50,10 @@ class CameraSelectorDialogFragment : DialogFragment() {
                 cameraId = which
             }
             .setPositiveButton(R.string.ok_button) { _, _ ->
-                safeListener.onCameraSelected(cameraId)
+                safeListener.onCameraSelected(cameraId = cameraId)
             }
             .setNegativeButton(R.string.cancel_button) { _, _ ->
+                safeListener.onCameraSelected(cameraId = cameraId)
             }
             .create()
     }

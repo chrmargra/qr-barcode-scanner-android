@@ -18,6 +18,7 @@ open class BarcodeFormat(
         /** Fallback format used when no matching ZBar symbol type is registered. */
         val NONE = BarcodeFormat(id = Symbol.NONE, name = "NONE")
 
+        /** Intermediate ZBar decoding state indicating a partially decoded symbol. */
         val PARTIAL = BarcodeFormat(id = Symbol.PARTIAL, name = "PARTIAL")
 
         val EAN8 = BarcodeFormat(id = Symbol.EAN8, name = "EAN8")
@@ -51,9 +52,14 @@ open class BarcodeFormat(
         val CODE128 = BarcodeFormat(id = Symbol.CODE128, name = "CODE128")
 
         /**
-         * Barcode formats enabled by default in [ZBarScannerView].
+         * Default ZBar symbol identifiers used to configure [ZBarScannerView].
          *
-         * [NONE] is not included because it represents an unknown or unsupported format.
+         * [NONE] is excluded because it represents the absence of a decoded symbol.
+         * [PARTIAL] represents an intermediate decoding state rather than a complete
+         * barcode format.
+         *
+         * This is a shared mutable list. Modifying it does not automatically
+         * reconfigure existing scanner instances.
          */
         val ALL_FORMATS: MutableList<BarcodeFormat> = arrayListOf(
             PARTIAL,
@@ -76,6 +82,8 @@ open class BarcodeFormat(
 
         /**
          * Returns the format from [ALL_FORMATS] matching the specified ZBar symbol [id].
+         *
+         * @param id Numeric ZBar symbol identifier to look up.
          *
          * @return The matching format, or [NONE] if no registered format has that identifier.
          */

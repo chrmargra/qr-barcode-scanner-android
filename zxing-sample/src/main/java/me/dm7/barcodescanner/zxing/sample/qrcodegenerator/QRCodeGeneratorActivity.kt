@@ -1,13 +1,17 @@
 package me.dm7.barcodescanner.zxing.sample.qrcodegenerator
 
 import android.os.Bundle
+import android.util.Log
 import android.view.View
+import android.widget.Toast
 import androidx.core.view.SoftwareKeyboardControllerCompat
-import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
+import com.google.zxing.WriterException
 import me.dm7.barcodescanner.zxing.encoder.QRCodeEncoder
 import me.dm7.barcodescanner.zxing.sample.base.BaseScannerActivity
 import me.dm7.barcodescanner.zxing.sample.databinding.ActivityQrCodeGeneratorBinding
+
+private const val MAX_QR_CODE_LENGTH = 100
 
 class QRCodeGeneratorActivity : BaseScannerActivity() {
 
@@ -27,24 +31,47 @@ class QRCodeGeneratorActivity : BaseScannerActivity() {
 
     private fun setupView() {
         binding?.apply {
-            editQr.doOnTextChanged { text, _, _, _ ->
-                if (text.isNullOrEmpty()) {
-                    buttonGenerateQr.isEnabled = false
-                    qrText = null
+            fun updateInput(value: String) {
+                val maxLength = MAX_QR_CODE_LENGTH
+
+                qrText = value.takeIf { text ->
+                    text.isNotEmpty() && text.length <= maxLength
+                }
+
+                buttonGenerateQr.isEnabled = qrText != null
+
+                editQr.error = if (value.length > maxLength) {
+                    "Maximum input length is $maxLength UTF-16 code units."
                 } else {
-                    buttonGenerateQr.isEnabled = true
-                    qrText = text.toString()
+                    null
                 }
             }
 
+            updateInput(editQr.text?.toString().orEmpty())
+
+            editQr.doOnTextChanged { text, _, _, _ ->
+                updateInput(text?.toString().orEmpty())
+            }
+
             buttonGenerateQr.setOnClickListener {
-                if (qrText.isNullOrEmpty()) return@setOnClickListener
+                val value = qrText ?: return@setOnClickListener
+
                 editQr.hideKeyboard()
-                loader.isVisible = true
-                val bitmap = QRCodeEncoder.encodeQRCode(value = qrText.toString())
-                imageResult.setImageBitmap(bitmap)
-                loader.isVisible = false
-                buttonGenerateQr.isEnabled = true
+
+                try {
+                    val bitmap = QRCodeEncoder.encodeQRCode(value = value)
+                    imageResult.setImageBitmap(bitmap)
+                } catch (exception: IllegalArgumentException) {
+                    editQr.error = exception.message ?: "Invalid QR code input."
+                } catch (exception: WriterException) {
+                    Log.e("QRCodeGenerator", "Failed to generate QR code.", exception)
+
+                    Toast.makeText(
+                        this@QRCodeGeneratorActivity,
+                        "Unable to generate QR code.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }

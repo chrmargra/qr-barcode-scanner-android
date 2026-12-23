@@ -11,7 +11,12 @@ import android.view.WindowManager
 object DisplayUtils {
 
     /**
-     * Returns the current display size in pixels.
+     * Returns the available display size in pixels.
+     *
+     * The returned dimensions may differ from the physical screen resolution
+     * depending on system decorations and windowing mode.
+     *
+     * @param context Context used to access the window service.
      *
      * @return A point containing the display width and height, or `(0, 0)` if the
      * window service is unavailable.
@@ -28,7 +33,14 @@ object DisplayUtils {
     /**
      * Determines the current screen orientation from the display dimensions.
      *
-     * @return Portrait, landscape or square orientation, or
+     * The orientation is determined by comparing the display width and height,
+     * rather than using the application's configuration orientation.
+     *
+     * @param context Context used to access the window service.
+     *
+     * @return [Configuration.ORIENTATION_PORTRAIT],
+     * [Configuration.ORIENTATION_LANDSCAPE], or
+     * [Configuration.ORIENTATION_SQUARE], or
      * [Configuration.ORIENTATION_UNDEFINED] if the window service is unavailable.
      */
     fun getScreenOrientation(context: Context): Int {

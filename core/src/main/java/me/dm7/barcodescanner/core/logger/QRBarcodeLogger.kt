@@ -8,8 +8,10 @@ private const val DEFAULT_TAG = "QRBarcodeScanner"
 /**
  * Logging utility used internally by the barcode scanner modules.
  *
- * Messages are written only when the core module is built in debug mode. All
- * logging methods are no-ops in release builds.
+ * Logging is enabled only when the core library module is built in debug mode.
+ * The consuming application's build type does not affect this behavior.
+ *
+ * All logging methods are no-ops when using a release build of the core library.
  */
 object QRBarcodeLogger {
 

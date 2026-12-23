@@ -47,6 +47,9 @@ private val SCANNER_ALPHA = intArrayOf(
  * It draws a mask outside the scanning area, a configurable corner border and
  * an optional animated laser. Subclasses can override the drawing methods to
  * customize individual parts of the viewfinder.
+ *
+ * Changes to the framing geometry take effect when [setupViewFinder] is called
+ * or the view size changes.
  */
 open class ViewFinderView : View, ViewFinder {
 
@@ -64,18 +67,18 @@ open class ViewFinderView : View, ViewFinder {
 
     private val defaultBorderLineLength = resources.getInteger(R.integer.viewfinder_border_length)
 
-    // Set up laser paint
+    /** Paint used to draw the animated scanner laser. */
     protected var laserPaint: Paint = Paint().apply {
         color = defaultLaserColor
         style = Paint.Style.FILL
     }
 
-    // Finder mask paint
+    /** Paint used to draw the area outside the framing rectangle. */
     protected var finderMaskPaint: Paint = Paint().apply {
         color = defaultMaskColor
     }
 
-    // Border paint
+    /** Paint used to draw the framing border. */
     protected var borderPaint: Paint = Paint().apply {
         color = defaultBorderColor
         style = Paint.Style.STROKE
@@ -83,9 +86,11 @@ open class ViewFinderView : View, ViewFinder {
         isAntiAlias = true
     }
 
+    /** Length of each framing border corner in pixels. */
     @JvmField
     protected var borderLineLength: Int = defaultBorderLineLength
 
+    /** Whether the framing rectangle uses a square aspect ratio. */
     @JvmField
     protected var squareViewFinder: Boolean = false
 
@@ -144,7 +149,7 @@ open class ViewFinderView : View, ViewFinder {
         finderOffset = offset
     }
 
-    // TODO: Need a better way to configure this. Revisit when working on 2.0
+    // TODO: Improve the configuration of the square viewfinder.
     override fun setSquareViewFinder(isSquareViewFinder: Boolean) {
         squareViewFinder = isSquareViewFinder
     }
@@ -169,6 +174,8 @@ open class ViewFinderView : View, ViewFinder {
      * Draws the mask surrounding the framing rectangle.
      *
      * Override this method to customize the area outside the scanner window.
+     *
+     * @param canvas Canvas on which the viewfinder mask is drawn.
      */
     open fun drawViewFinderMask(canvas: Canvas) {
         val width = canvas.width
@@ -209,6 +216,8 @@ open class ViewFinderView : View, ViewFinder {
      * Draws the four corners of the framing border.
      *
      * Override this method to provide a different border appearance.
+     *
+     * @param canvas Canvas on which the framing border is drawn.
      */
     open fun drawViewFinderBorder(canvas: Canvas) {
         val framingRect = getFramingRect()
@@ -281,6 +290,8 @@ open class ViewFinderView : View, ViewFinder {
      * Draws and schedules the next frame of the animated scanner laser.
      *
      * Override this method to customize the scanning animation.
+     *
+     * @param canvas Canvas on which the scanner laser is drawn.
      */
     open fun drawLaser(canvas: Canvas) {
         val framingRect = getFramingRect()
