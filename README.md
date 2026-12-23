@@ -410,7 +410,16 @@ ZBar
 Installation
 ------------
 
-Make sure Maven Central is available in your application's `settings.gradle.kts`, as shown in the ZXing installation section above.
+Ensure the consuming application's `settings.gradle.kts` includes Maven Central in its dependency repositories (merge this into your existing repository configuration):
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+```
 
 Add the **ZBar** artifact to your app module's `build.gradle.kts`:
 
