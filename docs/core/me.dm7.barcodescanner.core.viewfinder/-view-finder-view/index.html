@@ -93,7 +93,7 @@
   <div class="breadcrumbs"><a href="../../index.html">Core</a><span class="delimiter">/</span><a href="../index.html">me.dm7.barcodescanner.core.viewfinder</a><span class="delimiter">/</span><span class="current">ViewFinderView</span></div>
   <div class="cover ">
     <h1 class="cover"><span>View</span><wbr><span>Finder</span><wbr><span><span>View</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">class </span><a href="index.html">ViewFinderView</a> : <a href="https://developer.android.com/reference/kotlin/android/view/View.html">View</a>, <a href="../-view-finder/index.html">ViewFinder</a></div><p class="paragraph">Default <a href="../-view-finder/index.html">ViewFinder</a> implementation displayed above the camera preview.</p><p class="paragraph">It draws a mask outside the scanning area, a configurable corner border and an optional animated laser. Subclasses can override the drawing methods to customize individual parts of the viewfinder.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">class </span><a href="index.html">ViewFinderView</a> : <a href="https://developer.android.com/reference/kotlin/android/view/View.html">View</a>, <a href="../-view-finder/index.html">ViewFinder</a></div><p class="paragraph">Default <a href="../-view-finder/index.html">ViewFinder</a> implementation displayed above the camera preview.</p><p class="paragraph">It draws a mask outside the scanning area, a configurable corner border and an optional animated laser. Subclasses can override the drawing methods to customize individual parts of the viewfinder.</p><p class="paragraph">Changes to the framing geometry take effect when <a href="setup-view-finder.html">setupViewFinder</a> is called or the view size changes.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
@@ -474,7 +474,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-field/index.html"><span class="token annotation builtin">JvmField</span></a></div></div><span class="token keyword">protected </span><span class="token keyword">var </span><a href="border-line-length.html">borderLineLength</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-field/index.html"><span class="token annotation builtin">JvmField</span></a></div></div><span class="token keyword">protected </span><span class="token keyword">var </span><a href="border-line-length.html">borderLineLength</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Length of each framing border corner in pixels.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -489,7 +489,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="border-paint.html">borderPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="border-paint.html">borderPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div><div class="brief "><p class="paragraph">Paint used to draw the framing border.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -819,7 +819,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="finder-mask-paint.html">finderMaskPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="finder-mask-paint.html">finderMaskPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div><div class="brief "><p class="paragraph">Paint used to draw the area outside the framing rectangle.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -2109,7 +2109,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="laser-paint.html">laserPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">protected </span><span class="token keyword">var </span><a href="laser-paint.html">laserPaint</a><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/graphics/Paint.html">Paint</a></div><div class="brief "><p class="paragraph">Paint used to draw the animated scanner laser.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -3099,7 +3099,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-field/index.html"><span class="token annotation builtin">JvmField</span></a></div></div><span class="token keyword">protected </span><span class="token keyword">var </span><a href="square-view-finder.html">squareViewFinder</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-field/index.html"><span class="token annotation builtin">JvmField</span></a></div></div><span class="token keyword">protected </span><span class="token keyword">var </span><a href="square-view-finder.html">squareViewFinder</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Whether the framing rectangle uses a square aspect ratio.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -5353,7 +5353,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="index.html#-961277569%2FFunctions%2F-232177031"><span class="token function">getHeight</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Height of a <a href="https://developer.android.com/reference/kotlin/android/view/View.html">android.view.View</a> that implements this interface.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="index.html#-961277569%2FFunctions%2F-232177031"><span class="token function">getHeight</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Returns the height of the underlying Android view.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -5458,7 +5458,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="index.html#-684136818%2FFunctions%2F-232177031"><span class="token function">getWidth</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Width of a <a href="https://developer.android.com/reference/kotlin/android/view/View.html">android.view.View</a> that implements this interface.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="index.html#-684136818%2FFunctions%2F-232177031"><span class="token function">getWidth</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Returns the width of the underlying Android view.</p></div></div></div>
                 </div>
               </div>
             </div>
