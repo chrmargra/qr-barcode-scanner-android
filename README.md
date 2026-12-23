@@ -52,7 +52,7 @@ This project is no longer maintained. When I first started this project in late 
 Introduction
 ============
 
-An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation. The library is available through Maven Central and retains the original me.dm7.barcodescanner package names. It uses the legacy Android Camera API and requires Android 8.0 (API 26) or higher.
+An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation. The library is available through Maven Central and retains the original `me.dm7.barcodescanner` package names. It uses the legacy Android Camera API and requires Android 8.0 (API 26) or higher.
 
 For detailed API reference documentation, see the [API Documentation](https://chrmargra.github.io/qr-barcode-scanner-android/).
 
