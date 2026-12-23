@@ -58,6 +58,10 @@ open class ZBarScannerView : BarcodeScannerView {
      * Passing `null` restores the default formats defined in
      * [BarcodeFormat.ALL_FORMATS]. Passing an empty list disables every barcode
      * format.
+     *
+     * Updating the formats reconfigures the underlying ZBar scanner.
+     *
+     * @param formats Barcode formats to decode, or `null` to restore the defaults.
      */
     open fun setFormats(formats: List<BarcodeFormat>?) {
         storedFormats = formats
@@ -68,7 +72,12 @@ open class ZBarScannerView : BarcodeScannerView {
      * Sets the handler that receives decoded results.
      *
      * Passing `null` clears the current handler, causing subsequent preview frames
-     * to be ignored.
+     * to be ignored without stopping the camera.
+     *
+     * This method does not restart the camera preview. Use [resumeCameraPreview]
+     * to continue scanning after a result.
+     *
+     * @param resultHandler Handler that receives scan results, or `null` to clear it.
      */
     open fun setResultHandler(resultHandler: ResultHandler?) {
         storedResultHandler = resultHandler
@@ -77,6 +86,8 @@ open class ZBarScannerView : BarcodeScannerView {
     /**
      * Returns the formats configured through [setFormats], or
      * [BarcodeFormat.ALL_FORMATS] if no custom formats have been configured.
+     *
+     * @return The currently configured barcode formats.
      */
     open fun getFormats(): Collection<BarcodeFormat> = storedFormats ?: BarcodeFormat.ALL_FORMATS
 
@@ -113,6 +124,9 @@ open class ZBarScannerView : BarcodeScannerView {
      *
      * This callback is invoked by the camera and should not normally be called
      * directly by applications.
+     *
+     * @param data Camera preview frame data, or `null` if unavailable.
+     * @param camera Camera providing the preview frame, or `null` if unavailable.
      */
     override fun onPreviewFrame(
         data: ByteArray?,
@@ -198,8 +212,11 @@ open class ZBarScannerView : BarcodeScannerView {
     /**
      * Registers the handler and resumes the camera preview.
      *
-     * Call this method after receiving a result to continue scanning. Passing
-     * `null` resumes the preview without processing scan results.
+     * Call this method after receiving a result to continue scanning.
+     * Passing `null` resumes the preview without processing scan results.
+     *
+     * @param resultHandler Handler that receives subsequent scan results,
+     * or `null` to resume without decoding results.
      */
     open fun resumeCameraPreview(resultHandler: ResultHandler?) {
         storedResultHandler = resultHandler

@@ -9,5 +9,13 @@ package me.dm7.barcodescanner.zbar
  */
 interface ResultHandler {
 
+    /**
+     * Handles a barcode scan result produced by ZBar.
+     *
+     * Called on the Android main thread after the camera preview has stopped.
+     * The result may contain nullable barcode data.
+     *
+     * @param rawResult The result returned by the ZBar scanner.
+     */
     fun handleResult(rawResult: Result)
 }

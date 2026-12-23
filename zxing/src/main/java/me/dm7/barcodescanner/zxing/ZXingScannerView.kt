@@ -61,6 +61,10 @@ open class ZXingScannerView : BarcodeScannerView {
      * Passing `null` restores the default formats defined in [ALL_FORMATS].
      * An empty list does not disable scanning because ZXing falls back to its
      * default readers.
+     *
+     * Updating the formats reconfigures the underlying ZXing reader.
+     *
+     * @param formats Barcode formats to decode, or `null` to restore the defaults.
      */
     open fun setFormats(formats: List<BarcodeFormat>?) {
         storedFormats = formats
@@ -71,7 +75,12 @@ open class ZXingScannerView : BarcodeScannerView {
      * Sets the handler that receives decoded results.
      *
      * Passing `null` clears the current handler, causing subsequent preview frames
-     * to be ignored.
+     * to be ignored without stopping the camera.
+     *
+     * This method does not restart the camera preview. Use [resumeCameraPreview]
+     * to continue scanning after a successful result.
+     *
+     * @param resultHandler Handler that receives scan results, or `null` to clear it.
      */
     open fun setResultHandler(resultHandler: ResultHandler?) {
         storedResultHandler = resultHandler
@@ -102,6 +111,9 @@ open class ZXingScannerView : BarcodeScannerView {
      *
      * This callback is invoked by the camera and should not normally be called
      * directly by applications.
+     *
+     * @param data Camera preview frame data, or `null` if unavailable.
+     * @param camera Camera providing the preview frame, or `null` if unavailable.
      */
     override fun onPreviewFrame(
         data: ByteArray?,
@@ -199,8 +211,11 @@ open class ZXingScannerView : BarcodeScannerView {
     /**
      * Registers the handler and resumes the camera preview.
      *
-     * Call this method after receiving a result to continue scanning. Passing
-     * `null` resumes the preview without processing scan results.
+     * Call this method after receiving a result to continue scanning.
+     * Passing `null` resumes the preview without processing scan results.
+     *
+     * @param resultHandler Handler that receives subsequent scan results,
+     * or `null` to resume without decoding results.
      */
     open fun resumeCameraPreview(resultHandler: ResultHandler?) {
         storedResultHandler = resultHandler
@@ -210,10 +225,15 @@ open class ZXingScannerView : BarcodeScannerView {
     /**
      * Creates a luminance source cropped to the scanner's framing rectangle.
      *
-     * Override this method to customize how camera preview data is prepared for
-     * decoding.
+     * Override this method to customize how camera preview data is prepared
+     * for decoding.
      *
-     * @return The cropped luminance source, or `null` if it cannot be created.
+     * @param data Camera preview data, or `null` if unavailable.
+     * @param width Width of the preview frame in pixels.
+     * @param height Height of the preview frame in pixels.
+     *
+     * @return The cropped luminance source, or `null` if the framing rectangle
+     * is unavailable or the source cannot be created.
      */
     open fun buildLuminanceSource(
         data: ByteArray?,
@@ -248,7 +268,12 @@ open class ZXingScannerView : BarcodeScannerView {
 
     companion object {
 
-        /** Default barcode formats used when no custom formats have been configured. */
+        /**
+         * Default barcode formats used when no custom formats have been configured.
+         *
+         * This is a shared mutable list. Modifying it does not automatically
+         * reconfigure existing scanner instances.
+         */
         val ALL_FORMATS: MutableList<BarcodeFormat> = arrayListOf(
             BarcodeFormat.AZTEC,
             BarcodeFormat.CODABAR,
