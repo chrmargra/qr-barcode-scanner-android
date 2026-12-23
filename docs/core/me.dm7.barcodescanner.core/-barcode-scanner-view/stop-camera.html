@@ -38,7 +38,7 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">3.0.0
+        <div class="library-version" id="library-version">4.0.0
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
@@ -94,7 +94,7 @@
   <div class="cover ">
     <h1 class="cover"><span>stop</span><wbr><span><span>Camera</span></span></h1>
   </div>
-  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="stop-camera.html"><span class="token function">stopCamera</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><p class="paragraph">Stops the preview, releases the active camera and terminates the camera thread.</p><p class="paragraph">Call this method when the hosting activity or fragment is paused.</p></div></div>
+  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="stop-camera.html"><span class="token function">stopCamera</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><p class="paragraph">Stops the camera preview, releases the active camera and requests termination of the camera handler thread.</p><p class="paragraph">The camera error callback is unregistered before releasing the camera. Resource cleanup is attempted even if a previous operation throws an exception.</p><p class="paragraph">Call this method when the hosting activity or fragment is paused.</p><p class="paragraph">Pending camera-start requests are cancelled. Camera-opening operations already in progress are allowed to finish so their results can be processed and any opened camera can be released.</p><h4 class="tableheader">Throws</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":core/release" data-filterable-set=":core/release"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-runtime-exception/index.html"><span>Runtime</span><wbr><span><span>Exception</span></span></a></div></span></div><div><div class="title"><p class="paragraph">if an error occurs while stopping or releasing the camera.</p></div></div></div></div></div></div></div>
 </div>
     <div class="footer">
         <div class="footer--container">

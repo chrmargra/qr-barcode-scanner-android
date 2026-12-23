@@ -1,20 +1,27 @@
 package me.dm7.barcodescanner.zxing.sample.fullscanner
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.view.MenuItemCompat
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.Result
+import me.dm7.barcodescanner.core.error.ScannerErrorType
 import me.dm7.barcodescanner.zxing.ResultHandler
 import me.dm7.barcodescanner.zxing.ZXingScannerView
 import me.dm7.barcodescanner.zxing.sample.fullscanner.dialog.CameraSelectorDialogFragment
@@ -30,6 +37,8 @@ private const val AUTO_FOCUS_STATE = "AUTO_FOCUS_STATE"
 private const val SELECTED_FORMATS = "SELECTED_FORMATS"
 private const val CAMERA_ID = "CAMERA_ID"
 
+private const val TAG = "ZXingFullScannerFragment"
+
 class FullScannerFragment :
     Fragment(),
     MessageDialogListener,
@@ -43,13 +52,47 @@ class FullScannerFragment :
     private var selectedIndices: ArrayList<Int>? = null
     private var cameraId = -1
 
+    private val requestCameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && isResumed) {
+                startScanner()
+            } else if (!granted) {
+                context?.let { safeContext ->
+                    Toast.makeText(
+                        safeContext,
+                        "Camera permission is required for scanning.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         state: Bundle?
-    ): View {
-        val newScannerView = ZXingScannerView(context = requireActivity())
-        scannerView = newScannerView
+    ): View? {
+        scannerView = ZXingScannerView(context = requireActivity()).apply {
+            setScannerErrorListener { error ->
+                when (error.type) {
+                    ScannerErrorType.CAMERA_AUTOFOCUS_FAILED -> {
+                        Log.w(TAG, "Autofocus failed.", error.cause)
+                    }
+
+                    else -> {
+                        Log.e(TAG, "Scanner error: ${error.type}", error.cause)
+
+                        this@FullScannerFragment.context?.let { safeContext ->
+                            Toast.makeText(
+                                safeContext,
+                                "Scanner error: ${error.type}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
 
         if (state != null) {
             flash = state.getBoolean(FLASH_STATE, false)
@@ -64,7 +107,7 @@ class FullScannerFragment :
         }
 
         setupFormats()
-        return newScannerView
+        return scannerView
     }
 
     override fun onCreate(state: Bundle?) {
@@ -122,7 +165,16 @@ class FullScannerFragment :
             }
 
             R.id.menu_camera_selector -> {
-                scannerView?.stopCamera()
+                try {
+                    scannerView?.stopCamera()
+                } catch (ex: RuntimeException) {
+                    Log.e(
+                        TAG,
+                        "Failed to stop camera before selecting another camera.",
+                        ex
+                    )
+                    return true
+                }
 
                 val fragment = CameraSelectorDialogFragment.newInstance(
                     listener = this,
@@ -138,11 +190,32 @@ class FullScannerFragment :
 
     override fun onResume() {
         super.onResume()
+        startScanner()
+    }
 
-        scannerView?.setResultHandler(this)
-        scannerView?.startCamera(cameraId)
-        scannerView?.setFlash(flash)
-        scannerView?.setAutoFocus(autoFocus)
+    private fun startScanner() {
+        val scanner = scannerView ?: return
+        val currentContext = context ?: return
+
+        if (
+            ContextCompat.checkSelfPermission(
+                currentContext,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestCameraPermission.launch(Manifest.permission.CAMERA)
+            return
+        }
+
+        scanner.setResultHandler(resultHandler = this)
+        scanner.setFlash(isEnabled = flash)
+        scanner.setAutoFocus(isEnabled = autoFocus)
+
+        try {
+            scanner.startCamera(cameraId = cameraId)
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "Camera permission is required.", exception)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -162,7 +235,8 @@ class FullScannerFragment :
                 notification
             )
             ringtone.play()
-        } catch (_: Exception) {
+        } catch (ex: Exception) {
+            Log.e(TAG, "Failed to play notification sound.", ex)
         }
 
         showMessageDialog(
@@ -205,9 +279,9 @@ class FullScannerFragment :
     override fun onCameraSelected(cameraId: Int) {
         this.cameraId = cameraId
 
-        scannerView?.startCamera(cameraId = this.cameraId)
-        scannerView?.setFlash(isEnabled = flash)
-        scannerView?.setAutoFocus(isEnabled = autoFocus)
+        if (isResumed) {
+            startScanner()
+        }
     }
 
     private fun setupFormats() {
@@ -229,15 +303,22 @@ class FullScannerFragment :
     }
 
     override fun onPause() {
-        super.onPause()
+        try {
+            scannerView?.stopCamera()
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Failed to stop camera.", exception)
+        }
 
-        scannerView?.stopCamera()
         closeMessageDialog()
         closeFormatsDialog()
+
+        super.onPause()
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        scannerView?.setScannerErrorListener(listener = null)
         scannerView = null
+
+        super.onDestroyView()
     }
 }

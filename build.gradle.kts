@@ -4,7 +4,6 @@ import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.dokka)
 }
 
@@ -47,7 +46,7 @@ dependencies {
 dokka {
     dokkaPublications.html {
         moduleName.set("QR Barcode Scanner Android")
-        moduleVersion.set("3.0.0")
+        moduleVersion.set("4.0.0")
         outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
     }
 }
