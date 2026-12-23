@@ -52,14 +52,14 @@ This project is no longer maintained. When I first started this project in late 
 Introduction
 ============
 
-An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation. Version 4.0.0 is available through Maven Central; applications can depend on either scanner engine without importing the library modules into their projects. The published artifacts retain the original `me.dm7.barcodescanner` source packages. The scanner uses the legacy Android Camera API and requires Android API 26 or higher.
+An Android library project that provides easy-to-use and extensible barcode scanner views based on ZXing and ZBar. The ZXing module also provides QR code bitmap generation. The library is available through Maven Central and retains the original `me.dm7.barcodescanner` package names. It uses the legacy Android Camera API and requires Android 8.0 (API 26) or higher.
 
-For detailed API reference documentation for the `:core`, `:zxing`, and `:zbar` modules, see the [API Documentation](https://chrmargra.github.io/qr-barcode-scanner-android/).
+For detailed API reference documentation, see the [API Documentation](https://chrmargra.github.io/qr-barcode-scanner-android/).
 
 Version 4.0.0
 =============
 
-Version 4.0.0 is published to **Maven Central** as separate `core`, `zxing`, and `zbar` artifacts. Each scanner engine brings in `core` transitively, so consumers only need to add the engine they want. The release includes updated scanner error reporting, improved camera lifecycle handling, and refreshed documentation.
+[Version 4.0.0](https://github.com/chrmargra/qr-barcode-scanner-android/releases/tag/v4.0.0) is published to **Maven Central** as separate `core`, `zxing`, and `zbar` artifacts. Each scanner engine brings in `core` transitively, so consumers only need to add the engine they want. The release includes updated scanner error reporting, improved camera lifecycle handling, and refreshed documentation.
 
 **Breaking change — camera permission ownership:** the library no longer declares or requests `android.permission.CAMERA`. Consuming applications must declare the permission in their own `AndroidManifest.xml` and request it at runtime before calling `startCamera()`. Starting without permission throws `IllegalStateException`. Camera initialization and runtime failures are reported through `ScannerErrorListener` (see the ZXing and ZBar error-handling sections below).
 
@@ -85,11 +85,9 @@ Then use the alias for your preferred engine in the application's `build.gradle.
 dependencies {
     implementation(libs.qrbarcodescanner.zxing)
     // Or, for ZBar instead:
-    // implementation(libs.qrbarcodescanner.zbar)
+    implementation(libs.qrbarcodescanner.zbar)
 }
 ```
-
-Both engines include the shared `core` artifact transitively. **Do not add `:core`, `:zxing`, or `:zbar` as local subprojects**, and do not copy this repository's internal Gradle aliases into the consuming application. Maven Central resolves the published artifacts and their dependencies.
 
 For more information, see the [Gradle version catalog documentation](https://docs.gradle.org/current/userguide/version_catalogs.html).
 
@@ -135,7 +133,23 @@ dependencies {
 }
 ```
 
-Alternatively, use `implementation(libs.qrbarcodescanner.zxing)` with the version catalog shown above. The shared `core` dependency and ZXing decoder dependency are resolved automatically; no local modules or manual AAR imports are required.
+Alternatively, add the dependency to your `gradle/libs.versions.toml`:
+
+```toml
+[versions]
+qrBarcodeScanner = "4.0.0"
+
+[libraries]
+qrbarcodescanner-zxing = { module = "io.github.chrmargra.qrbarcodescanner:zxing", version.ref = "qrBarcodeScanner" }
+```
+
+Then reference it in your app module's `build.gradle.kts`:
+
+```kotlin
+dependencies {
+    implementation(libs.qrbarcodescanner.zxing)
+}
+```
 
 **Camera permission:** the library does not declare or request `CAMERA`. Add this to your application's `AndroidManifest.xml`:
 
@@ -406,7 +420,23 @@ dependencies {
 }
 ```
 
-Alternatively, use `implementation(libs.qrbarcodescanner.zbar)` with the version catalog shown above. The shared `core` artifact is resolved automatically. **Do not import `:zbar` or `:core` as local project modules.**
+Alternatively, add the dependency to your `gradle/libs.versions.toml`:
+
+```toml
+[versions]
+qrBarcodeScanner = "4.0.0"
+
+[libraries]
+qrbarcodescanner-zbar = { module = "io.github.chrmargra.qrbarcodescanner:zbar", version.ref = "qrBarcodeScanner" }
+```
+
+Then reference it in your app module's `build.gradle.kts`:
+
+```kotlin
+dependencies {
+    implementation(libs.qrbarcodescanner.zbar)
+}
+```
 
 As with ZXing, the application **must declare and request its own camera permission**:
 
