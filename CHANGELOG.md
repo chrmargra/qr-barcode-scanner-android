@@ -94,8 +94,18 @@ The published library continues to use the existing `me.dm7.barcodescanner` Kotl
 
 ### Sample applications
 
-- Updated the ZXing and ZBar sample applications to version `4.0.0` and display their current application version in the UI.
-- Updated sample camera-permission handling to match the new application-owned permission requirement.
+- Updated the ZXing and ZBar sample applications to version `4.0.0` and displayed their current application version in the UI.
+- Updated `FullScannerActivity` and `FullScannerFragment` in both sample applications to check and request camera permission at runtime using the Activity Result API before starting the scanner.
+- Added `ScannerErrorListener` implementations to both ZXing and ZBar scanner showcases, with separate handling for autofocus failures and other scanner errors, including logging and user feedback.
+- Centralized scanner initialization and camera configuration to consistently handle permissions, result callbacks, flash, autofocus, and camera selection.
+- Improved camera operation reliability by handling exceptions during camera startup and shutdown, including failures when switching cameras.
+- Added exception handling and logging for notification sound playback after successful scans.
+- Improved scanner lifecycle cleanup by clearing error listeners and scanner view references in `onDestroy()` for activities and `onDestroyView()` for fragments.
+- Updated ZBar scanner showcases to validate scan results and resume the camera preview when barcode contents are null or empty.
+- Improved barcode format selection handling while preserving the engine-specific default behavior of ZXing and ZBar.
+- Improved the ZXing QR code generator sample with input validation, a maximum length of 100 UTF-16 code units, and appropriate button state management.
+- Added exception handling and user feedback for invalid QR code input and ZXing encoding failures.
+- Removed the unnecessary loading indicator from QR code generation.
 - Removed fixed `android:screenOrientation="portrait"` declarations from activities in both sample manifests.
 - Updated `CameraSelectorDialogFragment` callbacks to pass the selected `cameraId` explicitly.
 - Kept the ZXing QR code generation sample and both scanner showcase applications available as usage references.
