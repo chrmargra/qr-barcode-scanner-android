@@ -1,5 +1,118 @@
 # Change Log
 
+## [4.0.0] - December 23, 2026
+
+This major release introduces Maven Central distribution, moves camera permission management to consuming applications, and adds structured scanner error reporting. It also improves camera lifecycle reliability, updates Android tooling and sample applications, and substantially refines the public API documentation for the core, ZXing, and ZBar modules.
+
+The published library continues to use the existing `me.dm7.barcodescanner` Kotlin packages and the legacy Android Camera API. Android 8.0 (API 26) remains the minimum supported version.
+
+### Breaking changes
+
+#### Camera permission management
+
+- Removed the `android.permission.CAMERA` and camera feature declarations from the `:core` library manifest. These are no longer supplied automatically to consuming applications.
+- Applications must declare `<uses-permission android:name="android.permission.CAMERA" />` in their own `AndroidManifest.xml` and request the permission at runtime before starting the scanner.
+- Added the internal `Context.hasCameraPermission()` helper to check whether the permission has already been granted, without requesting it.
+- Updated both `BarcodeScannerView.startCamera()` overloads to throw `IllegalStateException` immediately if camera permission is missing.
+- Permission failures are not delivered to `ScannerErrorListener`; applications must handle permission requests and denials themselves.
+- Applications can declare camera hardware as optional or required according to their own feature requirements.
+
+#### Maven Central dependency setup
+
+- Published version `4.0.0` as three independent Maven artifacts under `io.github.chrmargra.qrbarcodescanner`:
+
+  ```kotlin
+  implementation("io.github.chrmargra.qrbarcodescanner:zxing:4.0.0")
+  // Or:
+  implementation("io.github.chrmargra.qrbarcodescanner:zbar:4.0.0")
+  ```
+
+- The `zxing` and `zbar` artifacts resolve the shared `core` artifact transitively; consumers no longer need to import the library's Gradle subprojects or copy the repository's internal version-catalog aliases.
+- Retained the original Kotlin/Java package names; the new Maven group and artifact coordinates do not change source imports.
+- Replaced the README's local-module installation instructions with Maven Central dependency declarations and optional version-catalog aliases.
+
+### Structured scanner error reporting
+
+- Introduced `ScannerError`, `ScannerErrorType`, and `ScannerErrorListener` in the new `me.dm7.barcodescanner.core.error` package.
+- Added `BarcodeScannerView.setScannerErrorListener()` for receiving scanner errors on the Android main thread; passing `null` removes the listener.
+- Added six explicit error categories:
+  - `CAMERA_UNAVAILABLE` — no usable camera exists or the requested camera ID is invalid.
+  - `CAMERA_OPEN_FAILED` — a camera-opening operation fails.
+  - `CAMERA_PREVIEW_FAILED` — preview setup or startup fails.
+  - `CAMERA_AUTOFOCUS_FAILED` — an autofocus operation fails.
+  - `SCANNER_SETUP_FAILED` — scanner infrastructure initialization fails.
+  - `CAMERA_RUNTIME_FAILED` — the active camera reports a runtime failure.
+- Included an optional underlying `Throwable` in `ScannerError` so consumers can log or inspect the cause.
+- Preserved normal barcode results through the engine-specific `ResultHandler` interfaces; undecodable frames do not automatically become scanner errors.
+
+### Camera lifecycle, threading, and preview improvements
+
+- Improved camera-opening concurrency in `BarcodeScannerView` and `CameraHandlerThread`, including active-thread identity checks and deferred restart requests while an earlier opening operation is still completing.
+- Discarded results from cancelled camera sessions and attempted to release cameras opened for those sessions.
+- Improved `stopCamera()` cleanup to detach previews, unregister camera error callbacks, release camera resources, cancel pending start requests, and request termination of the handler thread.
+- Attempted remaining cleanup operations even when an earlier operation fails, while preserving or reporting underlying exceptions.
+- Added a dedicated `CameraUnavailableException` to distinguish missing or invalid cameras from other camera-opening failures.
+- Added `CameraUtils.getCameraInstanceResult()` to return `Result<Camera>` after explicit camera enumeration and identifier validation.
+- Updated camera opening and availability checks to catch relevant `RuntimeException` failures.
+- Refined `CameraPreview` startup, preview error callbacks, periodic autofocus, autofocus cancellation, and failure reporting.
+- Updated `CameraUtils.isFlashSupported()` to check for explicit `FLASH_MODE_TORCH` support and a non-null current flash mode.
+- Preserved camera selection, preview orientation, flash, autofocus, viewfinder customization, and decoding behavior while strengthening failure handling.
+
+### QR code generation
+
+- Added `QRCodeEncoder.MAX_QR_CODE_LENGTH` with a limit of 100 UTF-16 code units, as measured by Kotlin `String.length`.
+- Rejects values exceeding that limit with `IllegalArgumentException`, in addition to the existing empty-value and non-positive-resolution checks.
+- Retained configurable QR code resolution, foreground color, background color, and `Bitmap.Config.RGB_565` output.
+- Clarified in KDoc that the requested QR size is a minimum, that `RGB_565` cannot preserve transparency and may reduce color precision, and that ZXing encoding can throw `WriterException`.
+
+### ZXing and ZBar scanner documentation
+
+- Expanded KDoc for `ZXingScannerView`, `ZBarScannerView`, `ResultHandler`, and their result and format classes.
+- Documented scan result delivery, preview restart behavior, handler lifecycle, and format configuration for each engine.
+- Clarified that `ZXingScannerView.setFormats(null)` restores the default formats and that an empty list falls back to ZXing's default decoding behavior rather than disabling decoding.
+- Clarified that `ZBarScannerView.setFormats(null)` restores its default formats, while `setFormats(emptyList())` disables all ZBar formats.
+- Distinguished ZBar's `BarcodeFormat.PARTIAL` intermediate decoding state from a complete format, and documented nullable result contents and formats.
+- Clarified the creation and use of luminance sources and the limits of preview-data rotation for barcode decoding.
+
+### Maven Central publishing and artifact metadata
+
+- Replaced the intermediate manual `maven-publish` configuration with Vanniktech Maven Publish (`0.37.0`) and the Gradle `signing` plugin for `:core`, `:zxing`, and `:zbar`.
+- Changed the Maven group to `io.github.chrmargra.qrbarcodescanner` and configured release publication to Maven Central.
+- Configured GPG signing for public publications and included Android AAR artifacts, sources archives, documentation archives, POM files, and Gradle module metadata as appropriate.
+- Added publication metadata for each module, including project name and description, repository URL, Apache License 2.0, developer information, and SCM connections.
+- Verified Maven Local publication for all three modules before publishing to Maven Central.
+- Successfully published all three version `4.0.0` artifacts to Maven Central after Central Portal validation.
+- Verified consumption of the published ZXing artifact from Maven Central in an Android application, including dependency resolution, compilation, barcode scanning, and QR code generation.
+
+### Build system and dependencies
+
+- Updated library and sample version information to `4.0.0`; updated sample application version codes to `2002`.
+- Upgraded the Gradle wrapper to `9.9.4` and Android Gradle Plugin to `9.5.3`.
+- Updated AndroidX dependencies, including Core KTX `1.20.0`, and upgraded Dokka to `2.3.1`.
+- Updated version-catalog declarations and removed the unused standalone Kotlin Android plugin configuration in favor of AGP's built-in Kotlin support.
+- Updated both sample applications to target Android API 37 and enabled the build configuration needed to display the application version.
+
+### Sample applications
+
+- Updated the ZXing and ZBar sample applications to version `4.0.0` and display their current application version in the UI.
+- Updated sample camera-permission handling to match the new application-owned permission requirement.
+- Removed fixed `android:screenOrientation="portrait"` declarations from activities in both sample manifests.
+- Updated `CameraSelectorDialogFragment` callbacks to pass the selected `cameraId` explicitly.
+- Kept the ZXing QR code generation sample and both scanner showcase applications available as usage references.
+
+### Documentation and README
+
+- Completed a comprehensive KDoc review of all 21 Kotlin source files across `:core`, `:zxing`, and `:zbar`.
+- Refined documentation for `BarcodeScannerView`, camera thread and preview management, camera utilities and wrappers, scanner error types, display utilities, debug-only logging, and viewfinder drawing and configuration.
+- Added or clarified parameter descriptions, return values, exceptional conditions, lifecycle requirements, default camera IDs, viewfinder geometry, and preview-frame rotation behavior.
+- Improved Dokka documentation for the scanner engines, supported barcode formats, result callbacks, and QR code encoding constraints.
+- Updated the public README to focus on version `4.0.0` and Maven Central without changing its established structure, screenshots, credits, or license information.
+- Added current ZXing and ZBar installation instructions, version-catalog examples, runtime camera-permission handling, and scanner error-listener examples.
+- Expanded README sections for QR code generation, advanced scanning configuration, ZBar's native-library requirements, and differences between ZXing and ZBar format handling.
+- Removed the obsolete version `3.0.0` overview from the README while retaining previous releases and migration details in this changelog.
+- Preserved historical ZBar native library rebuilding instructions with a warning that they have not been verified using current SDK/NDK tooling.
+- Documented that ZBar's legacy native binaries have device-ABI requirements and that compatibility with 16 KB memory pages has not been verified.
+
 ## [3.0.0] - August 9, 2026
 
 This is a major Kotlin migration and API modernization release. It completes the migration of the library modules from Java to Kotlin, reorganizes the public core package structure, updates the Android build environment, introduces QR code bitmap generation, and adds comprehensive multi-module API documentation.
